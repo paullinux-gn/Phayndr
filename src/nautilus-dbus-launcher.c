@@ -267,7 +267,6 @@ nautilus_dbus_launcher_init (NautilusDBusLauncher *self)
 
     nautilus_dbus_launcher_data_init (self, NAUTILUS_DBUS_LAUNCHER_SETTINGS);
     nautilus_dbus_launcher_data_init (self, NAUTILUS_DBUS_LAUNCHER_DISKS);
-    nautilus_dbus_launcher_data_init (self, NAUTILUS_DBUS_LAUNCHER_CONSOLE);
 
     g_dbus_proxy_new_for_bus (G_BUS_TYPE_SESSION, G_DBUS_PROXY_FLAGS_NONE, NULL,
                               "org.freedesktop.DBus",
@@ -282,8 +281,4 @@ nautilus_dbus_launcher_init (NautilusDBusLauncher *self)
     nautilus_dbus_launcher_create_proxy (self->data[NAUTILUS_DBUS_LAUNCHER_DISKS],
                                          "org.gnome.DiskUtility", "/org/gnome/DiskUtility",
                                          "org.gtk.Application");
-
-    nautilus_dbus_launcher_create_proxy (self->data[NAUTILUS_DBUS_LAUNCHER_CONSOLE],
-                                         "org.gnome.Console", "/org/gnome/Console",
-                                         "org.freedesktop.Application");
 }

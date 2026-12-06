@@ -27,7 +27,7 @@
     "--talk-name=org.gnome.NautilusPreviewer.Devel",
     "--talk-name=org.gnome.DiskUtility",
     "--talk-name=org.gnome.Settings",
-    "--talk-name=org.gnome.Console",
+    "--talk-name=org.freedesktop.Flatpak",
     "--talk-name=org.gnome.Mutter.ServiceChannel",
     "--env=DCONF_USER_CONFIG_DIR=.config/dconf",
     "--add-policy=LocalSearch3.dbus:org.freedesktop.Tracker3.Miner.Files=tracker:Audio",

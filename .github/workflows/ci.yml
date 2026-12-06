@@ -5,7 +5,7 @@
 #             compiles and runs `meson test` for the three profiles
 #             (Phayndr, Devel, and stock/"" Nautilus) inside the GNOME 51 SDK,
 #             then builds the real Phayndr Flatpak bundle and uploads it.
-#   release : on a v* tag, checks the tag matches meson.build, then publishes a
+#   release : on a phayndr-v* tag, checks the tag matches meson.build, then publishes a
 #             GitHub release with the bundle, SHA256SUMS and a build attestation.
 
 name: CI
@@ -13,7 +13,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["phayndr-v*"]
   pull_request:
   workflow_dispatch:
 
@@ -146,7 +146,7 @@ jobs:
 
   release:
     name: Publish release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/phayndr-v')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -159,10 +159,10 @@ jobs:
 
       - name: Tag must match meson.build version
         run: |
-          tag="${GITHUB_REF_NAME#v}"
+          tag="${GITHUB_REF_NAME#phayndr-v}"
           ver="${{ needs.build.outputs.version }}"
           if [ "$tag" != "$ver" ]; then
-            echo "::error::Tag v$tag does not match Phayndr version $ver in meson.build"
+            echo "::error::Tag phayndr-v$tag does not match Phayndr version $ver in meson.build"
             exit 1
           fi
 
@@ -182,5 +182,7 @@ jobs:
           files: |
             Phayndr-*-x86_64.flatpak
             SHA256SUMS
+          name: Phayndr ${{ needs.build.outputs.version }}
+          make_latest: true
           body_path: RELEASE_NOTES_${{ needs.build.outputs.version }}.md
           fail_on_unmatched_files: true

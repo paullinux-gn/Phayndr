@@ -24,9 +24,11 @@ Adjust icon and thumbnail shadows with **Pop the Icons**, enable alternating lis
 
 ## File management and thumbnails
 
-Phayndr includes local and network browsing, search, drag-and-drop, batch renaming, Trash and restore, archive compression and extraction, file properties, and permission editing. It can launch associated applications and open the configured terminal in a folder. Device, network, and cloud-drive access depends on the services available on the desktop.
+Phayndr includes local and network browsing, search, drag-and-drop, batch renaming, Trash and restore, archive compression and extraction, file properties, and permission editing. It can launch associated applications and open your default terminal in a folder. Device, network, and cloud-drive access depends on the services available on the desktop.
 
 While Phayndr is idle, it prepares cached thumbnails for files directly inside the configured folders. If no folders are configured, it uses Pictures. Background preparation pauses during user interaction or power saver mode and respects the thumbnail preferences.
+
+**Open Terminal Here** follows the desktop’s terminal selection through [xdg-terminal-exec](https://github.com/Vladimir-csp/xdg-terminal-exec). Install it on the host and configure your preferred terminal in your desktop settings or `~/.config/xdg-terminals.list`. If the XDG helper is unavailable, Phayndr uses the system’s `x-terminal-emulator` alternative where provided, including on Debian-based distributions. The Flatpak invokes these launchers on the host.
 
 ## Build and run from source
 
@@ -42,7 +44,9 @@ XDG_DATA_DIRS="$PWD/local/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
 
 The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
-## Build a Flatpak
+## Install or build a Flatpak
+
+Download the x86-64 Flatpak and its checksum from [Phayndr releases](https://github.com/paullinux-gn/Phayndr/releases).
 
 Install Flatpak Builder and configure Flathub, then run these commands from the repository root:
 
@@ -50,9 +54,9 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.0.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.1.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.0.flatpak
+flatpak install --user ./Phayndr-1.1.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

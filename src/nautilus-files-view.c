@@ -29,7 +29,6 @@
 #include "nautilus-batch-rename-dialog.h"
 #include "nautilus-clipboard.h"
 #include "nautilus-compress-dialog.h"
-#include "nautilus-dbus-launcher.h"
 #include "nautilus-directory.h"
 #include "nautilus-directory-private.h"
 #include "nautilus-dnd.h"
@@ -2405,55 +2404,38 @@ action_new_folder_with_selection (GSimpleAction *action,
 }
 
 static void
-open_console_at_location (NautilusFilesView *view,
-                          GFile             *location)
+show_terminal_launch_error (NautilusFilesView *view)
 {
-    GtkRoot *window = gtk_widget_get_root (GTK_WIDGET (view));
-    g_autofree char *uri = g_file_get_uri (location);
+    AdwDialog *dialog = adw_alert_dialog_new (
+        _("Could Not Open Terminal"),
+        _("Make sure xdg-terminal-exec is installed on your system and a default terminal is configured."));
 
-    if (GTK_IS_WINDOW (window))
-    {
-        nautilus_dbus_launcher_call (nautilus_dbus_launcher_get (),
-                                     NAUTILUS_DBUS_LAUNCHER_CONSOLE,
-                                     "Open",
-                                     g_variant_new_parsed ("([%s], @a{sv} {})", uri),
-                                     GTK_WINDOW (window));
-    }
+    adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "close", _("_Close"));
+    adw_dialog_present (dialog, GTK_WIDGET (view));
 }
-
-static void open_terminal_at_location (NautilusFilesView *view,
-                                       GFile             *location,
-                                       gboolean           use_ptyxis);
 
 static void
 on_terminal_finished (GObject      *source,
                       GAsyncResult *result,
                       gpointer      user_data)
 {
-    g_autoptr (NautilusFilesView) view = user_data;
-    GSubprocess *process = G_SUBPROCESS (source);
-    GFile *location = g_object_get_data (source, "terminal-location");
+    GWeakRef *view_ref = user_data;
+    g_autoptr (NautilusFilesView) view = g_weak_ref_get (view_ref);
 
-    if (!g_subprocess_wait_check_finish (process, result, NULL))
+    g_weak_ref_clear (view_ref);
+    g_free (view_ref);
+
+    if (!g_subprocess_wait_check_finish (G_SUBPROCESS (source), result, NULL) && view != NULL)
     {
-        if (g_object_get_data (source, "terminal-is-ptyxis") != NULL)
-        {
-            open_console_at_location (view, location);
-        }
-        else
-        {
-            open_terminal_at_location (view, location, TRUE);
-        }
+        show_terminal_launch_error (view);
     }
 }
 
 static void
 open_terminal_at_location (NautilusFilesView *view,
-                           GFile             *location,
-                           gboolean           use_ptyxis)
+                           GFile             *location)
 {
     const char *path = g_file_peek_path (location);
-    const char *program = use_ptyxis ? "ptyxis" : "xdg-terminal-exec";
     g_autoptr (GSubprocess) process = NULL;
 
     if (path == NULL)
@@ -2461,8 +2443,7 @@ open_terminal_at_location (NautilusFilesView *view,
         return;
     }
 
-    gboolean sandboxed = nautilus_application_is_sandboxed ();
-    if (sandboxed)
+    if (nautilus_application_is_sandboxed ())
     {
         const char *host_root = "/run/host/root";
 
@@ -2475,45 +2456,44 @@ open_terminal_at_location (NautilusFilesView *view,
             path += strlen (host_root);
         }
 
-        /* GNOME Console opens the directory on the host through its
-         * org.freedesktop.Application.Open API. This avoids granting the
-         * sandbox org.freedesktop.Flatpak access just to run flatpak-spawn.
-         */
-        g_autoptr (GFile) host_location = g_file_new_for_path (path);
-        open_console_at_location (view, host_location);
-        return;
+        g_autofree char *host_cwd = g_strconcat ("--directory=", path, NULL);
+        g_autofree char *terminal_dir = g_strconcat ("--dir=", path, NULL);
+        process = g_subprocess_new (G_SUBPROCESS_FLAGS_NONE, NULL,
+                                    "flatpak-spawn", "--host", host_cwd,
+                                    "/bin/sh", "-c",
+                                    "if command -v xdg-terminal-exec >/dev/null 2>&1; then "
+                                    "exec xdg-terminal-exec \"$1\"; fi; "
+                                    "exec x-terminal-emulator",
+                                    "phayndr-open-terminal", terminal_dir, NULL);
+    }
+    else
+    {
+        g_autofree char *program = g_find_program_in_path ("xdg-terminal-exec");
+        g_autofree char *terminal_dir = program != NULL ? g_strconcat ("--dir=", path, NULL) : NULL;
+
+        if (program == NULL)
+        {
+            program = g_find_program_in_path ("x-terminal-emulator");
+        }
+
+        if (program != NULL)
+        {
+            g_autoptr (GSubprocessLauncher) launcher = g_subprocess_launcher_new (G_SUBPROCESS_FLAGS_NONE);
+
+            g_subprocess_launcher_set_cwd (launcher, path);
+            process = g_subprocess_launcher_spawn (launcher, NULL, program, terminal_dir, NULL);
+        }
     }
 
-    /* A running terminal may handle the request in another process, so the
-     * requested directory must travel as an argument as well as the cwd. */
-    g_autofree char *terminal_dir = g_strconcat (use_ptyxis ? "--working-directory=" : "--dir=",
-                                                 path, NULL);
-    const char *new_window = use_ptyxis ? "--new-window" : NULL;
-
-    g_autoptr (GSubprocessLauncher) launcher = g_subprocess_launcher_new (G_SUBPROCESS_FLAGS_NONE);
-
-    g_subprocess_launcher_set_cwd (launcher, path);
-    process = g_subprocess_launcher_spawn (launcher, NULL, program, terminal_dir,
-                                           new_window, NULL);
-
-    g_autoptr (GFile) host_location = g_file_new_for_path (path);
     if (process == NULL)
     {
-        if (use_ptyxis)
-        {
-            open_console_at_location (view, host_location);
-        }
-        else
-        {
-            open_terminal_at_location (view, host_location, TRUE);
-        }
+        show_terminal_launch_error (view);
         return;
     }
 
-    g_object_set_data_full (G_OBJECT (process), "terminal-location",
-                            g_steal_pointer (&host_location), g_object_unref);
-    g_object_set_data (G_OBJECT (process), "terminal-is-ptyxis", GINT_TO_POINTER (use_ptyxis));
-    g_subprocess_wait_async (process, NULL, on_terminal_finished, g_object_ref (view));
+    GWeakRef *view_ref = g_new (GWeakRef, 1);
+    g_weak_ref_init (view_ref, view);
+    g_subprocess_wait_async (process, NULL, on_terminal_finished, view_ref);
 }
 
 static GFile *
@@ -2545,7 +2525,7 @@ action_open_console (GSimpleAction *action,
 
         if (location != NULL)
         {
-            open_terminal_at_location (self, location, FALSE);
+            open_terminal_at_location (self, location);
         }
     }
 }
@@ -2561,7 +2541,7 @@ action_current_dir_open_console (GSimpleAction *action,
     {
         g_autoptr (GFile) location = nautilus_file_get_location (self->directory_as_file);
 
-        open_terminal_at_location (self, location, FALSE);
+        open_terminal_at_location (self, location);
     }
 }
 
