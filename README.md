@@ -19,7 +19,7 @@ Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, k
 
 ## Appearance
 
-Open **Interface** from the main menu to choose **Follow System**, **Light**, **Dark**, or **Dark and Light**, which pairs a dark sidebar with a light file area. The rounded file area sits inside a background that meets the sidebar without a divider.
+Open **Interface** from the main menu to choose **Follow System**, **Light**, **Dark**, or **Dark and Light**, which pairs a dark sidebar with a light file area. The file area has 10 px rounded corners and sits inside a background that meets the sidebar without a divider.
 
 Adjust icon and thumbnail shadows with **Pop the Icons**, enable alternating list row colours, or choose a blur preset (**Off**, **Subtle**, **Glass**, or **Frosted**). Opacity, blur strength, menu blur, and scroll animation can be adjusted separately. Desktop backdrop blur depends on compositor support. The Flatpak integrates with the desktop’s font settings.
 
@@ -47,7 +47,7 @@ The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
 ## Install or build a Flatpak
 
-Download the x86-64 Flatpak and its checksum from [Phayndr releases](https://github.com/paullinux-gn/Phayndr/releases).
+Download the x86-64 Flatpak and its checksum from the [Phayndr 1.4 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.4).
 
 Install Flatpak Builder and configure Flathub, then run these commands from the repository root:
 
