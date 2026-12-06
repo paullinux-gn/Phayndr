@@ -18,7 +18,7 @@ window.devel.phayndr-window toolbarview > .top-bar {
 }
 
 .phayndr-content-card {
-  border-radius: 14px;
+  border-radius: 10px;
   background-color: var(--view-bg-color);
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
 }

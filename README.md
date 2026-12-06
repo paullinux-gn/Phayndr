@@ -55,9 +55,9 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.3.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.4.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.3.flatpak
+flatpak install --user ./Phayndr-1.4.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 
