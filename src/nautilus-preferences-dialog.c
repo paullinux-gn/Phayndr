@@ -16,6 +16,7 @@
 
 #include "nautilus-date-utilities.h"
 #include "nautilus-global-preferences.h"
+#include "phayndr-terminal.h"
 
 /* bool preferences */
 #define NAUTILUS_PREFERENCES_DIALOG_FOLDERS_FIRST_WIDGET                       \
@@ -154,6 +155,100 @@ bind_builder_toggle_group (GtkBuilder *builder,
                      G_SETTINGS_BIND_DEFAULT);
 }
 
+static const char *
+terminal_display_name (const char *executable)
+{
+    static const struct
+    {
+        const char *executable;
+        const char *name;
+    } terminals[] = {
+        { "alacritty", "Alacritty" },
+        { "gnome-terminal", "GNOME Terminal" },
+        { "kgx", "GNOME Console" },
+        { "kitty", "kitty" },
+        { "konsole", "Konsole" },
+        { "ptyxis", "Ptyxis" },
+        { "xfce4-terminal", "Xfce Terminal" },
+        { "xterm", "xterm" },
+    };
+
+    for (guint i = 0; i < G_N_ELEMENTS (terminals); i++)
+    {
+        if (g_str_equal (executable, terminals[i].executable))
+        {
+            return terminals[i].name;
+        }
+    }
+
+    return executable;
+}
+
+static void
+on_terminal_list_ready (GObject      *source,
+                        GAsyncResult *result,
+                        gpointer      user_data)
+{
+    g_autoptr (AdwComboRow) row = user_data;
+    GSubprocess *process = G_SUBPROCESS (source);
+    g_autofree char *output = NULL;
+    g_autofree char *saved = g_settings_get_string (nautilus_preferences, PHAYNDR_TERMINAL_PREFERENCE);
+    g_autoptr (GtkStringList) labels = gtk_string_list_new (NULL);
+    g_autoptr (GPtrArray) choices = g_ptr_array_new_null_terminated (0, g_free, TRUE);
+
+    gtk_string_list_append (labels, _("System Default"));
+    g_ptr_array_add (choices, g_strdup (""));
+
+    if (g_subprocess_communicate_utf8_finish (process, result, &output, NULL, NULL) &&
+        g_subprocess_get_successful (process))
+    {
+        g_auto (GStrv) installed = g_strsplit (output, "\n", -1);
+
+        for (guint i = 0; installed[i] != NULL && installed[i][0] != '\0'; i++)
+        {
+            gtk_string_list_append (labels, terminal_display_name (installed[i]));
+            g_ptr_array_add (choices, g_strdup (installed[i]));
+        }
+    }
+    else
+    {
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (row), _("Could not list installed terminals"));
+    }
+
+    if (*saved != '\0' && !g_ptr_array_find_with_equal_func (choices, saved, g_str_equal, NULL))
+    {
+        g_autofree char *label = g_strdup_printf (_("%s (Unavailable)"), terminal_display_name (saved));
+        gtk_string_list_append (labels, label);
+        g_ptr_array_add (choices, g_steal_pointer (&saved));
+    }
+
+    adw_combo_row_set_model (row, G_LIST_MODEL (labels));
+    g_settings_bind_with_mapping (nautilus_preferences, PHAYNDR_TERMINAL_PREFERENCE,
+                                  row, "selected", G_SETTINGS_BIND_DEFAULT | G_SETTINGS_BIND_NO_SENSITIVITY,
+                                  combo_row_mapping_get, combo_row_mapping_set,
+                                  g_ptr_array_free (g_steal_pointer (&choices), FALSE),
+                                  (GDestroyNotify) g_strfreev);
+    g_settings_bind (nautilus_preferences, PHAYNDR_TERMINAL_ENABLED,
+                     row, "sensitive", G_SETTINGS_BIND_GET);
+}
+
+static void
+setup_terminal_preferences (GtkBuilder *builder)
+{
+    AdwComboRow *row = ADW_COMBO_ROW (gtk_builder_get_object (builder, "terminal_emulator_row"));
+    g_autoptr (GSubprocess) process = phayndr_terminal_spawn (NULL, NULL);
+
+    bind_builder_bool (builder, nautilus_preferences, "show_open_terminal_row", PHAYNDR_TERMINAL_ENABLED);
+    if (process != NULL)
+    {
+        g_subprocess_communicate_utf8_async (process, NULL, NULL, on_terminal_list_ready, g_object_ref (row));
+    }
+    else
+    {
+        adw_action_row_set_subtitle (ADW_ACTION_ROW (row), _("Could not list installed terminals"));
+    }
+}
+
 static void
 nautilus_preferences_dialog_setup (GtkBuilder *builder)
 {
@@ -176,6 +271,7 @@ nautilus_preferences_dialog_setup (GtkBuilder *builder)
                        NAUTILUS_PREFERENCES_SHOW_DELETE_PERMANENTLY);
 
     setup_detailed_date (builder);
+    setup_terminal_preferences (builder);
 
     bind_builder_toggle_group (builder, nautilus_preferences,
                                NAUTILUS_PREFERENCES_CLICK_POLICY,

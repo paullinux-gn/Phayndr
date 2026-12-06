@@ -28,7 +28,7 @@ Phayndr includes local and network browsing, search, drag-and-drop, batch renami
 
 While Phayndr is idle, it prepares cached thumbnails for files directly inside the configured folders. If no folders are configured, it uses Pictures. Background preparation pauses during user interaction or power saver mode and respects the thumbnail preferences.
 
-**Open Terminal Here** follows the desktop’s terminal selection through [xdg-terminal-exec](https://github.com/Vladimir-csp/xdg-terminal-exec). Install it on the host and configure your preferred terminal in your desktop settings or `~/.config/xdg-terminals.list`. If the XDG helper is unavailable, Phayndr uses the system’s `x-terminal-emulator` alternative where provided, including on Debian-based distributions. The Flatpak invokes these launchers on the host.
+In **Preferences → General → Terminal**, enable **Open Terminal Here** and choose **System Default** or one of the supported terminals found on your host. This setting controls the folder menu, path menu, and keyboard shortcut. System Default follows [xdg-terminal-exec](https://github.com/Vladimir-csp/xdg-terminal-exec) when configured, then checks the GNOME terminal setting or the distribution’s `x-terminal-emulator` alternative. Native and Flatpak builds both resolve the terminal on the host.
 
 ## Build and run from source
 
@@ -54,9 +54,9 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.1.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.2.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.1.flatpak
+flatpak install --user ./Phayndr-1.2.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

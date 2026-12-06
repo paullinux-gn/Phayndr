@@ -17,6 +17,7 @@
   <url type="vcs-browser">https://github.com/paullinux-gn/Phayndr</url>
   <launchable type="desktop-id">@appid@.desktop</launchable>
   <releases>
+    <release version="1.2" date="2026-12-06"/>
     <release version="1.1" date="2026-12-06"/>
   </releases>
   <content_rating type="oars-1.1"/>

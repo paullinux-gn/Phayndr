@@ -25,6 +25,7 @@
 #include <nautilus-extension.h>
 
 #include "nautilus-application.h"
+#include "phayndr-terminal.h"
 #include "nautilus-app-chooser.h"
 #include "nautilus-batch-rename-dialog.h"
 #include "nautilus-clipboard.h"
@@ -2404,11 +2405,28 @@ action_new_folder_with_selection (GSimpleAction *action,
 }
 
 static void
-show_terminal_launch_error (NautilusFilesView *view)
+show_terminal_launch_error (NautilusFilesView *view,
+                            int                status)
 {
-    AdwDialog *dialog = adw_alert_dialog_new (
-        _("Could Not Open Terminal"),
-        _("Make sure xdg-terminal-exec is installed on your system and a default terminal is configured."));
+    const char *detail;
+
+    switch (status)
+    {
+        case PHAYNDR_TERMINAL_NO_DEFAULT:
+            detail = _("Set a default terminal on your system or choose an installed terminal in Phayndr’s Preferences.");
+            break;
+        case PHAYNDR_TERMINAL_UNAVAILABLE:
+            detail = _("The selected terminal is unavailable. Choose a terminal in Preferences.");
+            break;
+        case PHAYNDR_TERMINAL_DIRECTORY_UNAVAILABLE:
+            detail = _("The terminal cannot access this folder on the host.");
+            break;
+        default:
+            detail = _("The terminal could not be started.");
+            break;
+    }
+
+    AdwDialog *dialog = adw_alert_dialog_new (_("Could Not Open Terminal"), detail);
 
     adw_alert_dialog_add_response (ADW_ALERT_DIALOG (dialog), "close", _("_Close"));
     adw_dialog_present (dialog, GTK_WIDGET (view));
@@ -2421,13 +2439,15 @@ on_terminal_finished (GObject      *source,
 {
     GWeakRef *view_ref = user_data;
     g_autoptr (NautilusFilesView) view = g_weak_ref_get (view_ref);
+    GSubprocess *process = G_SUBPROCESS (source);
 
     g_weak_ref_clear (view_ref);
     g_free (view_ref);
 
-    if (!g_subprocess_wait_check_finish (G_SUBPROCESS (source), result, NULL) && view != NULL)
+    if (!g_subprocess_wait_check_finish (process, result, NULL) && view != NULL)
     {
-        show_terminal_launch_error (view);
+        int status = g_subprocess_get_if_exited (process) ? g_subprocess_get_exit_status (process) : 0;
+        show_terminal_launch_error (view, status);
     }
 }
 
@@ -2436,58 +2456,17 @@ open_terminal_at_location (NautilusFilesView *view,
                            GFile             *location)
 {
     const char *path = g_file_peek_path (location);
-    g_autoptr (GSubprocess) process = NULL;
 
     if (path == NULL)
     {
         return;
     }
 
-    if (nautilus_application_is_sandboxed ())
-    {
-        const char *host_root = "/run/host/root";
-
-        if (g_str_equal (path, host_root))
-        {
-            path = "/";
-        }
-        else if (g_str_has_prefix (path, "/run/host/root/"))
-        {
-            path += strlen (host_root);
-        }
-
-        g_autofree char *host_cwd = g_strconcat ("--directory=", path, NULL);
-        g_autofree char *terminal_dir = g_strconcat ("--dir=", path, NULL);
-        process = g_subprocess_new (G_SUBPROCESS_FLAGS_NONE, NULL,
-                                    "flatpak-spawn", "--host", host_cwd,
-                                    "/bin/sh", "-c",
-                                    "if command -v xdg-terminal-exec >/dev/null 2>&1; then "
-                                    "exec xdg-terminal-exec \"$1\"; fi; "
-                                    "exec x-terminal-emulator",
-                                    "phayndr-open-terminal", terminal_dir, NULL);
-    }
-    else
-    {
-        g_autofree char *program = g_find_program_in_path ("xdg-terminal-exec");
-        g_autofree char *terminal_dir = program != NULL ? g_strconcat ("--dir=", path, NULL) : NULL;
-
-        if (program == NULL)
-        {
-            program = g_find_program_in_path ("x-terminal-emulator");
-        }
-
-        if (program != NULL)
-        {
-            g_autoptr (GSubprocessLauncher) launcher = g_subprocess_launcher_new (G_SUBPROCESS_FLAGS_NONE);
-
-            g_subprocess_launcher_set_cwd (launcher, path);
-            process = g_subprocess_launcher_spawn (launcher, NULL, program, terminal_dir, NULL);
-        }
-    }
-
+    g_autofree char *terminal = g_settings_get_string (nautilus_preferences, PHAYNDR_TERMINAL_PREFERENCE);
+    g_autoptr (GSubprocess) process = phayndr_terminal_spawn (path, terminal);
     if (process == NULL)
     {
-        show_terminal_launch_error (view);
+        show_terminal_launch_error (view, 0);
         return;
     }
 
@@ -7494,11 +7473,13 @@ nautilus_files_view_update_actions_state (NautilusFilesView *self)
     g_autoptr (GFile) current_terminal_location = self->directory_as_file != NULL
                                         ? nautilus_file_get_location (self->directory_as_file) : NULL;
 
+    gboolean terminal_enabled = g_settings_get_boolean (nautilus_preferences, PHAYNDR_TERMINAL_ENABLED);
+
     files_action_set_enabled (self, "console",
-                              mode == NAUTILUS_MODE_BROWSE && terminal_location != NULL &&
+                              terminal_enabled && mode == NAUTILUS_MODE_BROWSE && terminal_location != NULL &&
                               g_file_peek_path (terminal_location) != NULL);
     files_action_set_enabled (self, "current-directory-console",
-                              mode == NAUTILUS_MODE_BROWSE && current_terminal_location != NULL &&
+                              terminal_enabled && mode == NAUTILUS_MODE_BROWSE && current_terminal_location != NULL &&
                               g_file_peek_path (current_terminal_location) != NULL);
     files_action_set_enabled (self, "properties",
                               mode == NAUTILUS_MODE_BROWSE &&
@@ -9286,6 +9267,9 @@ nautilus_files_view_init (NautilusFilesView *self)
 
     /* Register to menu provider extension signal managing menu updates */
     g_signal_connect_object (nautilus_signaller_get_current (), "popup-menu-changed",
+                             G_CALLBACK (schedule_update_context_menus), self, G_CONNECT_SWAPPED);
+
+    g_signal_connect_object (nautilus_preferences, "changed::" PHAYNDR_TERMINAL_ENABLED,
                              G_CALLBACK (schedule_update_context_menus), self, G_CONNECT_SWAPPED);
 
     g_signal_connect_object (nautilus_preferences,

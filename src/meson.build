@@ -63,6 +63,7 @@ libnautilus_sources = [
   'nautilus-application.c',
   'phayndr-blur-css.c',
   'phayndr-interface.c',
+  'phayndr-terminal.c',
   'phayndr-settings-migration.c',
   'phayndr-thumbnail-preparation.c',
   'phayndr-thumbnail-scheduler.c',

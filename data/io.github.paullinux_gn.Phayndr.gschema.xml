@@ -138,6 +138,16 @@
       <summary>Whether settings were copied from the old shared location</summary>
       <description>Older Phayndr versions stored their settings next to GNOME Files. They are copied once into Phayndr's own location; this records that it happened.</description>
     </key>
+    <key name="show-open-terminal" type="b">
+      <default>true</default>
+      <summary>Show Open Terminal Here</summary>
+      <description>Enable opening a terminal from folder menus or the keyboard shortcut.</description>
+    </key>
+    <key name="terminal-emulator" type="s">
+      <default>''</default>
+      <summary>Terminal emulator</summary>
+      <description>The executable selected for Open Terminal Here. An empty value follows the system default.</description>
+    </key>
     <key type="b" name="always-use-location-entry">
       <default>false</default>
       <summary>Always use the location entry, instead of the pathbar</summary>
