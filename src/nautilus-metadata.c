@@ -20,6 +20,8 @@ static char *used_metadata_names[] =
     NAUTILUS_METADATA_KEY_CUSTOM_ICON_NAME,
     NAUTILUS_METADATA_KEY_EMBLEMS,
     NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE,
+    NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM,
+    NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM,
     NULL
 };
 
@@ -43,21 +45,62 @@ nautilus_metadata_get_id (const char *metadata)
     return GPOINTER_TO_INT (g_hash_table_lookup (hash, metadata));
 }
 
-/* Make a user's selection available while the asynchronous metadata write runs. */
+/* Keep choices available while the asynchronous metadata write runs. */
+static const char *
+get_folder_metadata (NautilusFile *folder,
+                     const char   *key)
+{
+    const char *value = g_object_get_data (G_OBJECT (folder), key);
+
+    return value != NULL ? value : nautilus_file_get_metadata (folder, key);
+}
+
+static void
+set_folder_metadata (NautilusFile *folder,
+                     const char   *key,
+                     const char   *value)
+{
+    g_object_set_data_full (G_OBJECT (folder), key, g_strdup (value), g_free);
+    nautilus_file_set_metadata (folder, key, NAUTILUS_METADATA_STRING, (gpointer) value);
+}
+
 const char *
 phayndr_folder_get_view_mode (NautilusFile *folder)
 {
-    const char *mode = g_object_get_data (G_OBJECT (folder), NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE);
-
-    return mode != NULL ? mode : nautilus_file_get_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE);
+    return get_folder_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE);
 }
 
 void
 phayndr_folder_set_view_mode (NautilusFile *folder,
                              const char   *mode)
 {
-    g_object_set_data_full (G_OBJECT (folder), NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE,
-                            g_strdup (mode), g_free);
-    nautilus_file_set_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE,
-                                NAUTILUS_METADATA_STRING, (gpointer) mode);
+    set_folder_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE, mode);
+}
+
+int
+phayndr_folder_get_zoom_level (NautilusFile *folder,
+                               const char   *key,
+                               int           minimum,
+                               int           maximum,
+                               int           default_level)
+{
+    const char *value = get_folder_metadata (folder, key);
+    gint64 level;
+
+    if (value != NULL && g_ascii_string_to_signed (value, 10, minimum, maximum, &level, NULL))
+    {
+        return (int) level;
+    }
+
+    return default_level;
+}
+
+void
+phayndr_folder_set_zoom_level (NautilusFile *folder,
+                               const char   *key,
+                               int           level)
+{
+    g_autofree char *value = g_strdup_printf ("%d", level);
+
+    set_folder_metadata (folder, key, value);
 }

@@ -12,6 +12,7 @@ Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, k
 ## Views and navigation
 
 - Switch among an icon grid, a list, and a list with expandable folders. Each folder remembers its view mode. Use **View Options** to adjust sorting, zoom, columns, captions, and hidden files.
+- **Per-folder zoom** restores the last icon size when you return to a folder, including after a restart. Grid view has its own saved size, while list and expandable list share one. Folders without a saved size use the default. Press **Ctrl+0** to save the standard size for the current folder and view.
 - Navigate with the segmented folder path or press **Ctrl+L** to enter a location. Path segments also accept file drops, and long paths scroll horizontally.
 - The sidebar groups **Places**, **Shortcuts**, and **Network**. It provides access to Home, Recent, Starred, Trash, mounted volumes, and network locations. **Computer** opens the filesystem root and uses the host root when it is available to the Flatpak.
 - Phayndr seeds its private shortcuts from GTK bookmarks on first use. Edits to those shortcuts are independent of GNOME Files.
@@ -54,9 +55,9 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.2.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.3.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.2.flatpak
+flatpak install --user ./Phayndr-1.3.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

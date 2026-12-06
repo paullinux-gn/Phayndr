@@ -19,6 +19,8 @@
 /* Per-file */
 
 #define NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE "vinder-view-mode"
+#define NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM "phayndr-grid-zoom"
+#define NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM "phayndr-list-zoom"
 
 #define NAUTILUS_METADATA_KEY_ICON_VIEW_SORT_BY          	"nautilus-icon-view-sort-by"
 #define NAUTILUS_METADATA_KEY_ICON_VIEW_SORT_REVERSED    	"nautilus-icon-view-sort-reversed"
@@ -36,3 +38,12 @@ guint nautilus_metadata_get_id (const char *metadata);
 
 const char *phayndr_folder_get_view_mode (NautilusFile *folder);
 void phayndr_folder_set_view_mode (NautilusFile *folder, const char *mode);
+
+int phayndr_folder_get_zoom_level (NautilusFile *folder,
+                                   const char   *key,
+                                   int           minimum,
+                                   int           maximum,
+                                   int           default_level);
+void phayndr_folder_set_zoom_level (NautilusFile *folder,
+                                    const char   *key,
+                                    int           level);

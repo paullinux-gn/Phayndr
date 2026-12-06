@@ -62,6 +62,7 @@
 #include "nautilus-tag-manager.h"
 #include "nautilus-trash-monitor.h"
 #include "nautilus-ui-utilities.h"
+#include "nautilus-vfs-directory.h"
 #include "nautilus-view-info.h"
 #include "nautilus-view-item.h"
 #include "nautilus-view-model.h"
@@ -263,6 +264,7 @@ static void     load_directory (NautilusFilesView *view,
 static void on_clipboard_owner_changed (GdkClipboard *clipboard,
                                         gpointer      user_data);
 static void     nautilus_files_view_update_actions_state (NautilusFilesView *self);
+static void     restore_folder_zoom (NautilusFilesView *self);
 static void     nautilus_files_view_update_context_menus (NautilusFilesView *self);
 static void     nautilus_files_view_update_toolbar_menus (NautilusFilesView *self);
 static void     schedule_update_context_menus (NautilusFilesView *view);
@@ -607,13 +609,13 @@ static void
 files_view_begin_loading (NautilusFilesView *self)
 {
     update_sort_order_from_metadata_and_preferences (self);
+    nautilus_list_base_setup_directory (self->list_base, self->directory);
+    restore_folder_zoom (self);
 
     /* We could have changed to the trash directory or to searching, and then
      * we need to update the menus */
     nautilus_files_view_update_context_menus (self);
     nautilus_files_view_update_toolbar_menus (self);
-
-    nautilus_list_base_setup_directory (self->list_base, self->directory);
 
     GtkRoot *window = gtk_widget_get_root (GTK_WIDGET (self));
 
@@ -2684,6 +2686,83 @@ update_zoom_actions_state (NautilusFilesView *self)
                               zoom_level != view_info.zoom_level_standard);
 }
 
+static const char *
+get_folder_zoom_key (NautilusFilesView *self,
+                     guint              view_id)
+{
+    if (!NAUTILUS_IS_VFS_DIRECTORY (self->directory) ||
+        self->directory_as_file == NULL ||
+        nautilus_file_is_in_recent (self->directory_as_file) ||
+        nautilus_file_is_in_starred (self->directory_as_file) ||
+        nautilus_file_is_in_trash (self->directory_as_file))
+    {
+        return NULL;
+    }
+
+    switch (view_id)
+    {
+        case NAUTILUS_VIEW_GRID_ID:
+            return NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM;
+        case NAUTILUS_VIEW_LIST_ID:
+            return NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM;
+        default:
+            return NULL;
+    }
+}
+
+static void
+restore_folder_zoom (NautilusFilesView *self)
+{
+    NautilusViewInfo info = nautilus_list_base_get_view_info (self->list_base);
+    int level = info.zoom_level_standard;
+
+    if (info.view_id == NAUTILUS_VIEW_GRID_ID)
+    {
+        level = g_settings_get_enum (nautilus_icon_view_preferences,
+                                     NAUTILUS_PREFERENCES_ICON_VIEW_DEFAULT_ZOOM_LEVEL);
+    }
+    else if (info.view_id == NAUTILUS_VIEW_LIST_ID)
+    {
+        level = g_settings_get_enum (nautilus_list_view_preferences,
+                                     NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_ZOOM_LEVEL);
+    }
+    level = CLAMP (level, info.zoom_level_min, info.zoom_level_max);
+
+    const char *key = get_folder_zoom_key (self, info.view_id);
+    if (key != NULL)
+    {
+        level = phayndr_folder_get_zoom_level (self->directory_as_file, key,
+                                               info.zoom_level_min, info.zoom_level_max, level);
+    }
+
+    nautilus_list_base_set_zoom_level (self->list_base, level);
+    update_zoom_actions_state (self);
+}
+
+static void
+set_folder_zoom (NautilusFilesView *self,
+                 int                level)
+{
+    NautilusViewInfo info = nautilus_list_base_get_view_info (self->list_base);
+    const char *key = get_folder_zoom_key (self, info.view_id);
+
+    if (self->directory_as_file == NULL ||
+        self->metadata_for_directory_as_file_pending ||
+        self->metadata_for_files_in_directory_pending ||
+        self->begin_loading_delayed)
+    {
+        return;
+    }
+
+    level = CLAMP (level, info.zoom_level_min, info.zoom_level_max);
+    nautilus_list_base_set_zoom_level (self->list_base, level);
+    if (key != NULL)
+    {
+        phayndr_folder_set_zoom_level (self->directory_as_file, key, level);
+    }
+    update_zoom_actions_state (self);
+}
+
 static void
 action_zoom_in (GSimpleAction *action,
                 GVariant      *state,
@@ -2692,8 +2771,7 @@ action_zoom_in (GSimpleAction *action,
     NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
     gint zoom_level = nautilus_list_base_get_zoom_level (self->list_base);
 
-    nautilus_list_base_set_zoom_level (self->list_base, zoom_level + 1);
-    update_zoom_actions_state (self);
+    set_folder_zoom (self, zoom_level + 1);
 }
 
 static void
@@ -2704,8 +2782,7 @@ action_zoom_out (GSimpleAction *action,
     NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
     gint zoom_level = nautilus_list_base_get_zoom_level (self->list_base);
 
-    nautilus_list_base_set_zoom_level (self->list_base, zoom_level - 1);
-    update_zoom_actions_state (self);
+    set_folder_zoom (self, zoom_level - 1);
 }
 
 static void
@@ -2716,8 +2793,7 @@ action_zoom_standard (GSimpleAction *action,
     NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
     NautilusViewInfo view_info = nautilus_list_base_get_view_info (self->list_base);
 
-    nautilus_list_base_set_zoom_level (self->list_base, view_info.zoom_level_standard);
-    update_zoom_actions_state (self);
+    set_folder_zoom (self, view_info.zoom_level_standard);
 }
 
 static void
@@ -9504,6 +9580,7 @@ nautilus_files_view_change (NautilusFilesView *self,
 
     /* Prepare directory settings before connecting the model. */
     nautilus_list_base_setup_directory (self->list_base, self->directory);
+    restore_folder_zoom (self);
 
     connect_inner_view (self);
 
