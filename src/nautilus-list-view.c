@@ -28,7 +28,7 @@
 #include "nautilus-tag-manager.h"
 #include "nautilus-view-item.h"
 #include "nautilus-view-model.h"
-#include "vinder-interface.h"
+#include "phayndr-interface.h"
 
 /* We wait two seconds after row is collapsed to unload the subdirectory */
 #define COLLAPSE_TO_UNLOAD_DELAY 2
@@ -602,7 +602,7 @@ nautilus_list_view_setup_directory (NautilusListBase  *list_base,
     self->path_attribute_q = 0;
     g_clear_object (&self->file_path_base_location);
     file = nautilus_list_base_get_directory_as_file (list_base);
-    const char *saved_mode = vinder_folder_get_view_mode (file);
+    const char *saved_mode = phayndr_folder_get_view_mode (file);
     if (saved_mode != NULL)
     {
         self->expand_as_a_tree = g_str_equal (saved_mode, "tree");
@@ -1215,7 +1215,7 @@ update_column_header_offset (NautilusListView *self)
     /* Tell the blur stylesheet how tall the header really is. Measuring includes the
      * margins, which are not part of the header itself. */
     gtk_widget_measure (self->column_header, GTK_ORIENTATION_VERTICAL, -1, NULL, &natural, NULL, NULL);
-    vinder_interface_set_column_header_height (NAUTILUS_APPLICATION (g_application_get_default ()),
+    phayndr_interface_set_column_header_height (NAUTILUS_APPLICATION (g_application_get_default ()),
                                                natural - gtk_widget_get_margin_top (self->column_header)
                                                - gtk_widget_get_margin_bottom (self->column_header));
 }
@@ -1229,7 +1229,7 @@ nautilus_list_view_root (GtkWidget *widget)
     GTK_WIDGET_CLASS (nautilus_list_view_parent_class)->root (widget);
 
     if (self->column_header != NULL && toolbar != NULL &&
-        gtk_widget_has_css_class (toolbar, "vinder-content"))
+        gtk_widget_has_css_class (toolbar, "phayndr-content"))
     {
         self->files_toolbar_view = ADW_TOOLBAR_VIEW (toolbar);
         g_signal_connect_swapped (toolbar, "notify::top-bar-height",

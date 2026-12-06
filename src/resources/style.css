@@ -1,63 +1,68 @@
 /* Hide libadwaita’s development stripes in the main window. */
-window.devel.vinder-window toolbarview > .top-bar {
+window.devel.phayndr-window toolbarview > .top-bar {
   background-image: none;
 }
 
+/* Remove Adwaita's inset border between the sidebar and the file area. */
+.phayndr-split-view > .sidebar-pane {
+  box-shadow: none;
+}
+
 /* Inset file surface, surrounded by the sidebar palette. */
-.vinder-content-surround {
+.phayndr-content-surround {
   background-color: var(--sidebar-bg-color);
 }
 
-.vinder-content-surround:backdrop {
+.phayndr-content-surround:backdrop {
   background-color: var(--sidebar-backdrop-color);
 }
 
-.vinder-content-card {
+.phayndr-content-card {
   border-radius: 14px;
   background-color: var(--view-bg-color);
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
 }
 
-.vinder-pane-split > separator {
+.phayndr-pane-split > separator {
   min-width: 1px;
   min-height: 1px;
   background-color: color-mix(in srgb, currentColor 7%, transparent);
 }
 
-.vinder-pane-split > separator:hover {
+.phayndr-pane-split > separator:hover {
   background-color: color-mix(in srgb, currentColor 16%, transparent);
 }
 
-.vinder-pane-split .active-pane {
+.phayndr-pane-split .active-pane {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
 }
 
-.vinder-tab {
+.phayndr-tab {
   border-radius: 999px;
   margin: 2px 1px;
 }
 
-.vinder-tab.selected {
+.phayndr-tab.selected {
   background-color: color-mix(in srgb, currentColor 9%, transparent);
 }
 
-.vinder-tab > button.flat {
+.phayndr-tab > button.flat {
   min-height: 24px;
   padding: 0 6px;
   border-radius: 999px;
 }
 
-.vinder-tab button.vinder-tab-toggle label {
+.phayndr-tab button.phayndr-tab-toggle label {
   font-weight: bold;
   font-size: 0.85em;
 }
 
-.vinder-tab > button.flat image {
+.phayndr-tab > button.flat image {
   opacity: 0.75;
 }
 
 /* Mixed appearance uses Adwaita dark, with a light palette on the file side. */
-.vinder-dark-and-light .vinder-content {
+.phayndr-dark-and-light .phayndr-content {
   --window-bg-color: #fafafb;
   --window-fg-color: rgb(0 0 6 / 80%);
   --view-bg-color: #fff;
@@ -79,7 +84,7 @@ window.devel.vinder-window toolbarview > .top-bar {
   color: var(--view-fg-color);
 }
 
-.vinder-dark-and-light .vinder-content popover {
+.phayndr-dark-and-light .phayndr-content popover {
   --window-bg-color: @window_bg_color;
   --window-fg-color: @window_fg_color;
   --view-bg-color: @view_bg_color;
@@ -99,60 +104,60 @@ window.devel.vinder-window toolbarview > .top-bar {
 }
 
 /* Experimental translucent backgrounds for sidebar sections. */
-.navigation-sidebar.vinder-sidebar-frames {
-  --vinder-section-background: rgb(0 0 0 / 7%);
+.navigation-sidebar.phayndr-sidebar-frames {
+  --phayndr-section-background: rgb(0 0 0 / 7%);
 }
 
 @media (prefers-color-scheme: dark) {
-  .navigation-sidebar.vinder-sidebar-frames {
-    --vinder-section-background: rgb(0 0 0 / 18%);
+  .navigation-sidebar.phayndr-sidebar-frames {
+    --phayndr-section-background: rgb(0 0 0 / 18%);
   }
 }
 
-.vinder-dark-and-light .navigation-sidebar.vinder-sidebar-frames {
-  --vinder-section-background: rgb(0 0 0 / 18%);
+.phayndr-dark-and-light .navigation-sidebar.phayndr-sidebar-frames {
+  --phayndr-section-background: rgb(0 0 0 / 18%);
 }
 
-.navigation-sidebar > .vinder-places-caption {
+.navigation-sidebar > .phayndr-places-caption {
   margin: 8px 9px;
   font-size: 0.8em;
   font-weight: bold;
   opacity: 0.7;
 }
 
-.navigation-sidebar.vinder-sidebar-frames > separator {
+.navigation-sidebar.phayndr-sidebar-frames > separator {
   opacity: 0;
   min-height: 8px;
 }
 
-.navigation-sidebar.vinder-sidebar-frames > row,
-.navigation-sidebar.vinder-sidebar-frames > row:hover,
-.navigation-sidebar.vinder-sidebar-frames > row:selected,
-.navigation-sidebar.vinder-sidebar-frames > row:drop(active) {
+.navigation-sidebar.phayndr-sidebar-frames > row,
+.navigation-sidebar.phayndr-sidebar-frames > row:hover,
+.navigation-sidebar.phayndr-sidebar-frames > row:selected,
+.navigation-sidebar.phayndr-sidebar-frames > row:drop(active) {
   margin: 0 9px;
   padding: 0 9px;
   box-shadow: none;
   border-radius: 0;
-  background: var(--vinder-section-background);
+  background: var(--phayndr-section-background);
 }
 
-.navigation-sidebar.vinder-sidebar-frames > row.section-start {
+.navigation-sidebar.phayndr-sidebar-frames > row.section-start {
   padding-top: 7px;
   border-top-left-radius: 10px;
   border-top-right-radius: 10px;
 }
 
-.navigation-sidebar.vinder-sidebar-frames > row.section-end,
-.navigation-sidebar.vinder-sidebar-frames > row.last-visible-row {
+.navigation-sidebar.phayndr-sidebar-frames > row.section-end,
+.navigation-sidebar.phayndr-sidebar-frames > row.last-visible-row {
   padding-bottom: 7px;
   border-bottom-left-radius: 10px;
   border-bottom-right-radius: 10px;
 }
 
 /* Draw the divider over the panel fill, with an 8px inset on either side. */
-.navigation-sidebar.vinder-sidebar-frames > row.vinder-sidebar-divider:not(.section-start) {
-  --vinder-sidebar-divider-color: color-mix(in srgb, var(--sidebar-fg-color) 12%, transparent);
-  background-image: linear-gradient(var(--vinder-sidebar-divider-color), var(--vinder-sidebar-divider-color));
+.navigation-sidebar.phayndr-sidebar-frames > row.phayndr-sidebar-divider:not(.section-start) {
+  --phayndr-sidebar-divider-color: color-mix(in srgb, var(--sidebar-fg-color) 12%, transparent);
+  background-image: linear-gradient(var(--phayndr-sidebar-divider-color), var(--phayndr-sidebar-divider-color));
   background-origin: border-box;
   padding-top: 9px;
   background-position: center 4px;
@@ -160,17 +165,17 @@ window.devel.vinder-window toolbarview > .top-bar {
   background-size: calc(100% - 16px) 1px;
 }
 
-.navigation-sidebar.vinder-sidebar-frames > row > .sidebar-revealer {
+.navigation-sidebar.phayndr-sidebar-frames > row > .sidebar-revealer {
   padding: 4px 8px;
   border-radius: 8px;
 }
 
-.navigation-sidebar.vinder-sidebar-frames > row:hover > .sidebar-revealer {
+.navigation-sidebar.phayndr-sidebar-frames > row:hover > .sidebar-revealer {
   background-color: color-mix(in srgb, var(--sidebar-fg-color) 8%, transparent);
 }
 
-.navigation-sidebar.vinder-sidebar-frames > row:selected > .sidebar-revealer,
-.navigation-sidebar.vinder-sidebar-frames > row:drop(active) > .sidebar-revealer {
+.navigation-sidebar.phayndr-sidebar-frames > row:selected > .sidebar-revealer,
+.navigation-sidebar.phayndr-sidebar-frames > row:drop(active) > .sidebar-revealer {
   background-color: color-mix(in srgb, var(--sidebar-fg-color) 14%, transparent);
 }
 
@@ -269,7 +274,7 @@ window.devel.vinder-window toolbarview > .top-bar {
 }
 
 /* Segmented breadcrumb experiment: retain the existing navigation buttons. */
-.vinder-segmented-pathbar .nautilus-path-button {
+.phayndr-segmented-pathbar .nautilus-path-button {
   margin: 3px 1px;
   min-height: 28px;
   padding: 0 10px;
@@ -277,33 +282,33 @@ window.devel.vinder-window toolbarview > .top-bar {
 }
 
 /* Inset dividers, following the toggle group's segment separators. */
-.vinder-path-segments > box > separator {
+.phayndr-path-segments > box > separator {
   min-width: 1px;
   min-height: 14px;
   background-color: color-mix(in srgb, currentColor 15%, transparent);
 }
 
-.vinder-path-segments > box:first-child > separator {
+.phayndr-path-segments > box:first-child > separator {
   opacity: 0;
 }
 
-.vinder-segmented-pathbar > scrolledwindow {
+.phayndr-segmented-pathbar > scrolledwindow {
   margin-left: 2px;
 }
 
-.vinder-segmented-pathbar .nautilus-path-button.current-dir {
+.phayndr-segmented-pathbar .nautilus-path-button.current-dir {
   background-color: var(--active-toggle-bg-color);
   color: var(--active-toggle-fg-color);
   box-shadow: 0 1px 3px 1px rgb(0 0 6 / 7%),
               0 2px 6px 2px rgb(0 0 6 / 3%);
 }
 
-.vinder-segmented-pathbar .nautilus-path-button.current-dir:hover {
+.phayndr-segmented-pathbar .nautilus-path-button.current-dir:hover {
   background-color: color-mix(in srgb, var(--active-toggle-bg-color) 93%, currentColor);
 }
 
 @media (prefers-contrast: more) {
-  .vinder-segmented-pathbar .nautilus-path-button.current-dir {
+  .phayndr-segmented-pathbar .nautilus-path-button.current-dir {
     outline: 1px solid var(--border-color);
     outline-offset: -1px;
   }
@@ -421,18 +426,18 @@ window.devel.vinder-window toolbarview > .top-bar {
   border-radius: 9px;
 }
 
-.vinder-content.zebra-rows .nautilus-list-view columnview > listview > row:nth-child(even):not(:selected):not(:hover):not(:drop(active)) {
-  background-color: color-mix(in srgb, var(--view-fg-color) var(--vinder-zebra-strength, 4%), transparent);
+.phayndr-content.zebra-rows .nautilus-list-view columnview > listview > row:nth-child(even):not(:selected):not(:hover):not(:drop(active)) {
+  background-color: color-mix(in srgb, var(--view-fg-color) var(--phayndr-zebra-strength, 4%), transparent);
 }
 
 @media (prefers-color-scheme: light) {
-  .vinder-content.zebra-rows {
-    --vinder-zebra-strength: 8%;
+  .phayndr-content.zebra-rows {
+    --phayndr-zebra-strength: 8%;
   }
 }
 
-.vinder-dark-and-light .vinder-content.zebra-rows {
-  --vinder-zebra-strength: 8%;
+.phayndr-dark-and-light .phayndr-content.zebra-rows {
+  --phayndr-zebra-strength: 8%;
 }
 
 @media (prefers-contrast: more) {
@@ -522,25 +527,25 @@ placesview list {
   filter: drop-shadow(0px 1px 1px rgba(0,0,0,0.3));
 }
 
-.vinder-content.pop-icons {
-  --vinder-grid-shadow-offset: calc(9px * var(--vinder-icon-shadow-lift) / 100);
-  --vinder-list-shadow-offset: calc(5px * var(--vinder-icon-shadow-lift) / 100);
-  --vinder-grid-thumbnail-shadow-blur: calc(12px * var(--vinder-icon-shadow-lift) / 100);
-  --vinder-extra-icon-shadow: color-mix(in srgb, transparent, rgba(0,0,0,0.56) var(--vinder-icon-shadow-strength));
-  --vinder-icon-contact-shadow: color-mix(in srgb, rgba(0,0,0,0.3), rgba(0,0,0,0.25) var(--vinder-icon-shadow-strength));
-  --vinder-thumbnail-contact-shadow: color-mix(in srgb, transparent, rgba(0,0,0,0.25) var(--vinder-icon-shadow-strength));
-  --vinder-thumbnail-base-shadow: color-mix(in srgb, rgba(0,0,0,0.18), transparent var(--vinder-icon-shadow-strength));
-  --vinder-thumbnail-base-shade: color-mix(in srgb, var(--shade-color), transparent var(--vinder-icon-shadow-strength));
+.phayndr-content.pop-icons {
+  --phayndr-grid-shadow-offset: calc(9px * var(--phayndr-icon-shadow-lift) / 100);
+  --phayndr-list-shadow-offset: calc(5px * var(--phayndr-icon-shadow-lift) / 100);
+  --phayndr-grid-thumbnail-shadow-blur: calc(12px * var(--phayndr-icon-shadow-lift) / 100);
+  --phayndr-extra-icon-shadow: color-mix(in srgb, transparent, rgba(0,0,0,0.56) var(--vinder-icon-shadow-strength));
+  --phayndr-icon-contact-shadow: color-mix(in srgb, rgba(0,0,0,0.3), rgba(0,0,0,0.25) var(--vinder-icon-shadow-strength));
+  --phayndr-thumbnail-contact-shadow: color-mix(in srgb, transparent, rgba(0,0,0,0.25) var(--vinder-icon-shadow-strength));
+  --phayndr-thumbnail-base-shadow: color-mix(in srgb, rgba(0,0,0,0.18), transparent var(--vinder-icon-shadow-strength));
+  --phayndr-thumbnail-base-shade: color-mix(in srgb, var(--shade-color), transparent var(--vinder-icon-shadow-strength));
 }
 
-.vinder-content.pop-icons .nautilus-grid-view .nautilus-image:not(.file-thumbnail) {
-  filter: drop-shadow(0px 1px 1px var(--vinder-icon-contact-shadow))
-          drop-shadow(0px var(--vinder-grid-shadow-offset) var(--vinder-grid-shadow-offset) var(--vinder-extra-icon-shadow));
+.phayndr-content.pop-icons .nautilus-grid-view .nautilus-image:not(.file-thumbnail) {
+  filter: drop-shadow(0px 1px 1px var(--phayndr-icon-contact-shadow))
+          drop-shadow(0px var(--phayndr-grid-shadow-offset) var(--phayndr-grid-shadow-offset) var(--phayndr-extra-icon-shadow));
 }
 
-.vinder-content.pop-icons .nautilus-list-view .nautilus-image:not(.file-thumbnail) {
-  filter: drop-shadow(0px 1px 1px var(--vinder-icon-contact-shadow))
-          drop-shadow(0px var(--vinder-list-shadow-offset) var(--vinder-list-shadow-offset) var(--vinder-extra-icon-shadow));
+.phayndr-content.pop-icons .nautilus-list-view .nautilus-image:not(.file-thumbnail) {
+  filter: drop-shadow(0px 1px 1px var(--phayndr-icon-contact-shadow))
+          drop-shadow(0px var(--phayndr-list-shadow-offset) var(--phayndr-list-shadow-offset) var(--phayndr-extra-icon-shadow));
 }
 
 .nautilus-image.file-thumbnail {
@@ -554,20 +559,20 @@ placesview list {
   filter: none;
 }
 
-.vinder-content.pop-icons .nautilus-grid-view .nautilus-image.file-thumbnail {
-  box-shadow: 0px 1px 1px 1px var(--vinder-thumbnail-base-shadow),
+.phayndr-content.pop-icons .nautilus-grid-view .nautilus-image.file-thumbnail {
+  box-shadow: 0px 1px 1px 1px var(--phayndr-thumbnail-base-shadow),
               0px 0px 0px 1px var(--shade-color),
-              0px 2px 0px 0px var(--vinder-thumbnail-base-shade),
-              0px 1px 2px var(--vinder-thumbnail-contact-shadow),
-              0px var(--vinder-grid-shadow-offset) var(--vinder-grid-thumbnail-shadow-blur) var(--vinder-extra-icon-shadow);
+              0px 2px 0px 0px var(--phayndr-thumbnail-base-shade),
+              0px 1px 2px var(--phayndr-thumbnail-contact-shadow),
+              0px var(--phayndr-grid-shadow-offset) var(--phayndr-grid-thumbnail-shadow-blur) var(--phayndr-extra-icon-shadow);
 }
 
-.vinder-content.pop-icons .nautilus-list-view .nautilus-image.file-thumbnail {
-  box-shadow: 0px 1px 1px 1px var(--vinder-thumbnail-base-shadow),
+.phayndr-content.pop-icons .nautilus-list-view .nautilus-image.file-thumbnail {
+  box-shadow: 0px 1px 1px 1px var(--phayndr-thumbnail-base-shadow),
               0px 0px 0px 1px var(--shade-color),
-              0px 2px 0px 0px var(--vinder-thumbnail-base-shade),
-              0px 1px 2px var(--vinder-thumbnail-contact-shadow),
-              0px var(--vinder-list-shadow-offset) var(--vinder-grid-shadow-offset) var(--vinder-extra-icon-shadow);
+              0px 2px 0px 0px var(--phayndr-thumbnail-base-shade),
+              0px 1px 2px var(--phayndr-thumbnail-contact-shadow),
+              0px var(--phayndr-list-shadow-offset) var(--phayndr-grid-shadow-offset) var(--phayndr-extra-icon-shadow);
 }
 
 .nautilus-network-view {

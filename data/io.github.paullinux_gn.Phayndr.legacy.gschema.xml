@@ -2,35 +2,35 @@
 <!--
   FROZEN SNAPSHOT - do not edit and do not add new keys.
 
-  Describes the settings that Vinder 1.6 and older stored at /org/gnome/nautilus/,
+  Describes the settings that Phayndr 1.6 and older stored at /org/gnome/nautilus/,
   the same place GNOME Files uses. They are relocatable schemas so that
-  src/vinder-settings-migration.c can read the old values once and copy them into
-  Vinder's own location (/io/github/paullinux_gn/Vinder/).
+  src/phayndr-settings-migration.c can read the old values once and copy them into
+  Phayndr's own location (/io/github/paullinux_gn/Vinder/).
 -->
 <schemalist>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.SpeedTradeoff">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.SpeedTradeoff">
     <value value="0" nick="always" />
     <value value="1" nick="local-only" />
     <value value="2" nick="never" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.ClickPolicy">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.ClickPolicy">
     <value value="0" nick="single" />
     <value value="1" nick="double" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.DateTimeFormat">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.DateTimeFormat">
     <value value="0" nick="simple" />
     <value value="1" nick="detailed" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.ActivationChoice">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.ActivationChoice">
     <value value="0" nick="launch" />
     <value value="1" nick="display" />
     <value value="2" nick="ask" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.FolderView">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.FolderView">
     <value value="1" nick="list-view" />
     <value value="2" nick="icon-view" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.SortOrder">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.SortOrder">
     <value value="0" nick="name" />
     <value value="1" nick="size" />
     <value value="2" nick="type" />
@@ -39,30 +39,30 @@
     <value value="5" nick="date_created" />
     <value value="6" nick="starred" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.GridZoomLevel">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.GridZoomLevel">
     <value value="0" nick="small" />
     <value value="1" nick="small-plus" />
     <value value="2" nick="medium" />
     <value value="3" nick="large" />
     <value value="4" nick="extra-large" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.ListZoomLevel">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.ListZoomLevel">
     <value value="0" nick="small" />
     <value value="1" nick="medium" />
     <value value="2" nick="large" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.SearchFilterTimeType">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.SearchFilterTimeType">
     <value value="0" nick="last_modified" />
     <value value="1" nick="last_used" />
     <value value="2" nick="created" />
   </enum>
-  <enum id="io.github.paullinux_gn.Vinder.Legacy.CompressionFormat">
+  <enum id="io.github.paullinux_gn.Phayndr.Legacy.CompressionFormat">
     <value value="0" nick="zip" />
     <value value="1" nick="tar.xz" />
     <value value="2" nick="7z" />
     <value value="3" nick="encrypted_zip" />
   </enum>
-  <schema id="io.github.paullinux_gn.Vinder.Legacy.preferences" gettext-domain="nautilus">
+  <schema id="io.github.paullinux_gn.Phayndr.Legacy.preferences" gettext-domain="nautilus">
     <key name="vinder-blur" type="b">
       <default>false</default>
     </key>
@@ -104,10 +104,10 @@
     <key type="b" name="always-use-location-entry">
       <default>false</default>
     </key>
-    <key name="recursive-search" enum="io.github.paullinux_gn.Vinder.Legacy.SpeedTradeoff">
+    <key name="recursive-search" enum="io.github.paullinux_gn.Phayndr.Legacy.SpeedTradeoff">
       <default>'local-only'</default>
     </key>
-    <key name="search-filter-time-type" enum="io.github.paullinux_gn.Vinder.Legacy.SearchFilterTimeType">
+    <key name="search-filter-time-type" enum="io.github.paullinux_gn.Phayndr.Legacy.SearchFilterTimeType">
       <default>'last_modified'</default>
     </key>
     <key type="b" name="show-delete-permanently">
@@ -116,13 +116,13 @@
     <key type="b" name="show-create-link">
       <default>false</default>
     </key>
-    <key name="show-directory-item-counts" enum="io.github.paullinux_gn.Vinder.Legacy.SpeedTradeoff">
+    <key name="show-directory-item-counts" enum="io.github.paullinux_gn.Phayndr.Legacy.SpeedTradeoff">
       <aliases>
         <alias value="local_only" target="local-only" />
       </aliases>
       <default>'local-only'</default>
     </key>
-    <key name="click-policy" enum="io.github.paullinux_gn.Vinder.Legacy.ClickPolicy">
+    <key name="click-policy" enum="io.github.paullinux_gn.Phayndr.Legacy.ClickPolicy">
       <default>'double'</default>
     </key>
     <key type="b" name="mouse-use-extra-buttons">
@@ -134,7 +134,7 @@
     <key type="u" name="mouse-back-button">
       <default>8</default>
     </key>
-    <key name="show-image-thumbnails" enum="io.github.paullinux_gn.Vinder.Legacy.SpeedTradeoff">
+    <key name="show-image-thumbnails" enum="io.github.paullinux_gn.Phayndr.Legacy.SpeedTradeoff">
       <aliases>
         <alias value="local_only" target="local-only" />
       </aliases>
@@ -143,7 +143,7 @@
     <key type="t" name="thumbnail-limit">
       <default>50</default>
     </key>
-    <key name="default-sort-order" enum="io.github.paullinux_gn.Vinder.Legacy.SortOrder">
+    <key name="default-sort-order" enum="io.github.paullinux_gn.Phayndr.Legacy.SortOrder">
       <aliases>
         <alias value="atime" target="date_accessed" />
         <alias value="btime" target="date_created" />
@@ -154,7 +154,7 @@
     <key type="b" name="default-sort-in-reverse-order">
       <default>false</default>
     </key>
-    <key name="default-folder-viewer" enum="io.github.paullinux_gn.Vinder.Legacy.FolderView">
+    <key name="default-folder-viewer" enum="io.github.paullinux_gn.Phayndr.Legacy.FolderView">
       <aliases>
         <alias value="compact-view" target="icon-view" />
       </aliases>
@@ -166,20 +166,20 @@
     <key type="b" name="fts-enabled">
       <default>true</default>
     </key>
-    <key name="date-time-format" enum="io.github.paullinux_gn.Vinder.Legacy.DateTimeFormat">
+    <key name="date-time-format" enum="io.github.paullinux_gn.Phayndr.Legacy.DateTimeFormat">
       <default>'simple'</default>
     </key>
   </schema>
-  <schema id="io.github.paullinux_gn.Vinder.Legacy.compression" gettext-domain="nautilus">
-    <key name="default-compression-format" enum="io.github.paullinux_gn.Vinder.Legacy.CompressionFormat">
+  <schema id="io.github.paullinux_gn.Phayndr.Legacy.compression" gettext-domain="nautilus">
+    <key name="default-compression-format" enum="io.github.paullinux_gn.Phayndr.Legacy.CompressionFormat">
       <default>'zip'</default>
     </key>
   </schema>
-  <schema id="io.github.paullinux_gn.Vinder.Legacy.icon-view" gettext-domain="nautilus">
+  <schema id="io.github.paullinux_gn.Phayndr.Legacy.icon-view" gettext-domain="nautilus">
     <key type="as" name="captions">
       <default>[ 'none', 'none', 'none' ]</default>
     </key>
-    <key name="default-zoom-level" enum="io.github.paullinux_gn.Vinder.Legacy.GridZoomLevel">
+    <key name="default-zoom-level" enum="io.github.paullinux_gn.Phayndr.Legacy.GridZoomLevel">
       <aliases>
         <alias value="standard" target="small-plus" />
         <alias value="larger" target="extra-large" />
@@ -188,8 +188,8 @@
       <default>'medium'</default>
     </key>
   </schema>
-  <schema id="io.github.paullinux_gn.Vinder.Legacy.list-view" gettext-domain="nautilus">
-    <key name="default-zoom-level" enum="io.github.paullinux_gn.Vinder.Legacy.ListZoomLevel">
+  <schema id="io.github.paullinux_gn.Phayndr.Legacy.list-view" gettext-domain="nautilus">
+    <key name="default-zoom-level" enum="io.github.paullinux_gn.Phayndr.Legacy.ListZoomLevel">
       <aliases>
         <alias value="standard" target="medium" />
         <alias value="larger" target="large" />
@@ -206,7 +206,7 @@
       <default>false</default>
     </key>
   </schema>
-  <schema id="io.github.paullinux_gn.Vinder.Legacy.window-state" gettext-domain="nautilus">
+  <schema id="io.github.paullinux_gn.Phayndr.Legacy.window-state" gettext-domain="nautilus">
     <key type="(ii)" name="initial-size">
       <default>(890, 550)</default>
     </key>

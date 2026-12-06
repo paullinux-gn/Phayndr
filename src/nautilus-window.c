@@ -46,7 +46,7 @@
 #include "nautilus-ui-utilities.h"
 #include "nautilus-view-info.h"
 #include "nautilus-window-slot.h"
-#include "vinder-interface.h"
+#include "phayndr-interface.h"
 
 static void nautilus_window_initialize_actions (NautilusWindow *window);
 static void nautilus_window_sync_location_widgets (NautilusWindow *window);
@@ -759,9 +759,9 @@ update_tab_strip (NautilusWindow *window,
         g_object_set_data (G_OBJECT (chip), "tab-toggle", toggle);
         g_object_set_data_full (G_OBJECT (chip), "tab-item-data", data, tab_item_data_free);
         g_object_set_data (G_OBJECT (chip), "tab-context-popover", popover);
-        gtk_widget_add_css_class (chip, "vinder-tab");
+        gtk_widget_add_css_class (chip, "phayndr-tab");
         gtk_widget_add_css_class (toggle, "flat");
-        gtk_widget_add_css_class (toggle, "vinder-tab-toggle");
+        gtk_widget_add_css_class (toggle, "phayndr-tab-toggle");
         gtk_widget_add_css_class (close_button, "flat");
         gtk_widget_set_size_request (chip, 128, -1);
         gtk_widget_set_size_request (toggle, 100, -1);
@@ -1999,7 +1999,7 @@ update_files_header_blur (NautilusWindow *window)
 static void
 report_top_bar_height (NautilusWindow *window)
 {
-    vinder_interface_set_top_bar_height (NAUTILUS_APPLICATION (g_application_get_default ()),
+    phayndr_interface_set_top_bar_height (NAUTILUS_APPLICATION (g_application_get_default ()),
                                          adw_toolbar_view_get_top_bar_height (window->files_toolbar_view));
 }
 
@@ -2725,7 +2725,7 @@ nautilus_window_show_about_dialog (NautilusWindow *window)
     g_autofree gchar *module_names = nautilus_module_get_installed_module_names ();
     g_autofree gchar *debug_info = NULL;
 
-    const gchar *vinder_developers[] =
+    const gchar *phayndr_developers[] =
     {
         "Paul Beyens (paullinux-gn)",
         NULL
@@ -2746,7 +2746,7 @@ nautilus_window_show_about_dialog (NautilusWindow *window)
         debug_info = g_strconcat (_("Currently installed plugins:"), "\n\n",
                                   module_names, "\n\n",
                                   _("For bug testing only, the following command can be used:"), "\n"
-                                  "NAUTILUS_DISABLE_PLUGINS=TRUE nautilus", NULL);
+                                  "NAUTILUS_DISABLE_PLUGINS=TRUE " APPLICATION_EXECUTABLE, NULL);
     }
 
     dialog = adw_about_dialog_new_from_appdata ("/org/gnome/nautilus/appdata", NULL);
@@ -2756,17 +2756,17 @@ nautilus_window_show_about_dialog (NautilusWindow *window)
     adw_about_dialog_set_developer_name (ADW_ABOUT_DIALOG (dialog), "Paul Beyens");
     adw_about_dialog_set_comments (ADW_ABOUT_DIALOG (dialog),
                                    _("A GNOME file manager based on Nautilus."));
-    adw_about_dialog_set_website (ADW_ABOUT_DIALOG (dialog), "https://github.com/paullinux-gn/vinder");
-    adw_about_dialog_set_issue_url (ADW_ABOUT_DIALOG (dialog), "https://github.com/paullinux-gn/vinder/issues");
+    adw_about_dialog_set_website (ADW_ABOUT_DIALOG (dialog), "https://github.com/paullinux-gn/Phayndr");
+    adw_about_dialog_set_issue_url (ADW_ABOUT_DIALOG (dialog), "https://github.com/paullinux-gn/Phayndr/issues");
     adw_about_dialog_set_version (ADW_ABOUT_DIALOG (dialog), VERSION);
     adw_about_dialog_set_debug_info (ADW_ABOUT_DIALOG (dialog), debug_info);
     adw_about_dialog_set_copyright (ADW_ABOUT_DIALOG (dialog),
-                                     "© 2026 Paul Beyens (Vinder modifications)\n"
+                                     "© 2026 Paul Beyens (Phayndr modifications)\n"
                                      "© 1999 The Files Authors (upstream Nautilus)");
-    adw_about_dialog_set_developers (ADW_ABOUT_DIALOG (dialog), vinder_developers);
+    adw_about_dialog_set_developers (ADW_ABOUT_DIALOG (dialog), phayndr_developers);
     adw_about_dialog_add_acknowledgement_section (ADW_ABOUT_DIALOG (dialog),
                                                   _("Upstream Nautilus"), upstream_authors);
-    adw_about_dialog_set_support_url (ADW_ABOUT_DIALOG (dialog), "https://github.com/paullinux-gn/vinder/issues");
+    adw_about_dialog_set_support_url (ADW_ABOUT_DIALOG (dialog), "https://github.com/paullinux-gn/Phayndr/issues");
     const gchar *upstream_translators = _("translator-credits");
     if (g_strcmp0 (upstream_translators, "translator-credits") != 0)
     {

@@ -1,6 +1,6 @@
 icondir = join_paths('icons', 'hicolor', '512x512', 'apps')
 install_data(
-  join_paths(icondir, 'vinder.png'),
+  join_paths(icondir, 'phayndr.png'),
   install_dir: join_paths(datadir, icondir),
   rename: f'@application_id@.png',
 )
@@ -17,6 +17,7 @@ po_dir = join_paths(meson.project_source_root(), 'po')
 
 desktop_conf = configuration_data()
 
+desktop_conf.set('app-executable', application_executable)
 desktop_conf.set('icon', application_id)
 desktop_conf.set('app-name', application_name)
 
@@ -46,17 +47,7 @@ appdata_conf = configuration_data()
 
 appdata_conf.set('appid', application_id)
 appdata_conf.set('app-name', application_name)
-vinder_releases = ''
-if profile == 'Vinder'
-  vinder_releases = '<release version="1.8.1" date="2026-11-24"/><release version="1.8" date="2026-11-24"/><release version="1.7" date="2026-11-21"/><release version="1.6" date="2026-11-21"/><release version="1.5.0" date="2026-11-20"/><release version="1.4.9" date="2026-11-20"/><release version="1.4.8" date="2026-11-17"/><release version="1.4.7" date="2026-11-17"/><release version="1.3" date="2026-11-14"/><release version="1.2" date="2026-11-14"/><release version="1.1" date="2026-11-14"/><release version="1.0" date="2026-11-14"/>'
-elif profile == 'VinderSplit'
-  vinder_releases = '<release version="1.0" date="2026-11-26" type="stable"/>'
-endif
-appdata_conf.set('vinder-release', vinder_releases)
-appdata_conf.set('upstream-release-start', profile == 'Vinder' or profile == 'VinderSplit' ? '<!--' : '')
-appdata_conf.set('upstream-release-end', profile == 'Vinder' or profile == 'VinderSplit' ? '-->' : '')
-
-release_version = profile == 'VinderSplit' ? '1.0' : meson.project_version()
+release_version = meson.project_version()
 python = find_program('python3', required: false)
 if python.found()
   args = '''exec("import re\nprint(re.sub(r'^(.+)(\\.)([a-z]+.*)$', r'\\1~\\3', '@0@'))")'''
@@ -67,7 +58,7 @@ appdata_conf.set('release-version', release_version)
 
 appdata = i18n.merge_file(
   input: configure_file(
-    input: files('org.gnome.Nautilus.metainfo.xml.in.in'),
+    input: files(profile == 'Phayndr' ? 'phayndr.metainfo.xml.in' : 'org.gnome.Nautilus.metainfo.xml.in.in'),
     output: 'org.gnome.Nautilus.metainfo.xml.in',
     configuration: appdata_conf,
   ),
@@ -78,6 +69,7 @@ appdata = i18n.merge_file(
 )
 
 service_conf = configuration_data()
+service_conf.set('app-executable', application_executable)
 service_conf.set('appid', application_id)
 service_conf.set('bindir', join_paths(prefix, bindir))
 
@@ -110,14 +102,14 @@ configure_file(
 gnome.compile_schemas(
   build_by_default: true,
   depend_files: [
-    'io.github.paullinux_gn.Vinder.gschema.xml',
-    'io.github.paullinux_gn.Vinder.legacy.gschema.xml',
+    'io.github.paullinux_gn.Phayndr.gschema.xml',
+    'io.github.paullinux_gn.Phayndr.legacy.gschema.xml',
   ],
 )
 
 install_data(
-  'io.github.paullinux_gn.Vinder.gschema.xml',
-  'io.github.paullinux_gn.Vinder.legacy.gschema.xml',
+  'io.github.paullinux_gn.Phayndr.gschema.xml',
+  'io.github.paullinux_gn.Phayndr.legacy.gschema.xml',
   install_dir: join_paths(datadir, 'glib-2.0', 'schemas'),
 )
 

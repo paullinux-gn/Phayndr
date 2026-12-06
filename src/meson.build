@@ -61,11 +61,11 @@ libnautilus_sources = [
   'nautilus-app-chooser-widget.c',
   'nautilus-app-chooser-widget.h',
   'nautilus-application.c',
-  'vinder-blur-css.c',
-  'vinder-interface.c',
-  'vinder-settings-migration.c',
-  'vinder-thumbnail-preparation.c',
-  'vinder-thumbnail-scheduler.c',
+  'phayndr-blur-css.c',
+  'phayndr-interface.c',
+  'phayndr-settings-migration.c',
+  'phayndr-thumbnail-preparation.c',
+  'phayndr-thumbnail-scheduler.c',
   'nautilus-application.h',
   'nautilus-batch-rename-dialog.c',
   'nautilus-batch-rename-dialog.h',
@@ -341,7 +341,7 @@ libnautilus_dep = declare_dependency(
 )
 
 nautilus = executable(
-  'nautilus',
+  application_executable,
   'nautilus-main.c',
   dependencies: libnautilus_dep,
   install: true,

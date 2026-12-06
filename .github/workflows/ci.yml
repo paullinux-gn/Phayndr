@@ -3,8 +3,8 @@
 # What it does
 #   build   : builds the dependency stack from the Flatpak manifest once, then
 #             compiles and runs `meson test` for the three profiles
-#             (Vinder, Devel, and stock/"" Nautilus) inside the GNOME 51 SDK,
-#             then builds the real Vinder Flatpak bundle and uploads it.
+#             (Phayndr, Devel, and stock/"" Nautilus) inside the GNOME 51 SDK,
+#             then builds the real Phayndr Flatpak bundle and uploads it.
 #   release : on a v* tag, checks the tag matches meson.build, then publishes a
 #             GitHub release with the bundle, SHA256SUMS and a build attestation.
 
@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 env:
-  MANIFEST: build-aux/flatpak/io.github.paullinux_gn.Vinder.json
-  APP_ID: io.github.paullinux_gn.Vinder
+  MANIFEST: build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
+  APP_ID: io.github.paullinux_gn.Phayndr
 
 jobs:
   build:
@@ -40,11 +40,11 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      - name: Read Vinder version from meson.build
+      - name: Read Phayndr version from meson.build
         id: meta
         run: |
-          ver=$(grep -A1 "^if profile == 'Vinder'" meson.build | grep -o "'[0-9][0-9.]*'" | tr -d "'")
-          test -n "$ver" || { echo "::error::Could not read Vinder version from meson.build"; exit 1; }
+          ver=$(grep -A1 "^if profile == 'Phayndr'" meson.build | grep -o "'[0-9][0-9.]*'" | tr -d "'")
+          test -n "$ver" || { echo "::error::Could not read Phayndr version from meson.build"; exit 1; }
           echo "version=$ver" >> "$GITHUB_OUTPUT"
 
       - name: Install Flatpak tooling
@@ -62,7 +62,7 @@ jobs:
             flatpak-${{ runner.os }}-
 
       # Build every dependency in the manifest (exiv2, gnome-desktop, localsearch...)
-      # and stop right before the Vinder module, so we can build/test it ourselves.
+      # and stop right before the Phayndr module, so we can build/test it ourselves.
       - name: Build dependencies in the GNOME 51 SDK
         run: |
           flatpak-builder --user --disable-rofiles-fuse --force-clean \
@@ -79,11 +79,11 @@ jobs:
           git clone https://gitlab.gnome.org/GNOME/libgxdp.git subprojects/libgxdp
           git -C subprojects/libgxdp checkout "$rev"
 
-      - name: Build and test all profiles (Vinder, Devel, stock)
+      - name: Build and test all profiles (Phayndr, Devel, stock)
         run: |
           set -eo pipefail
           failed=0
-          for profile in Vinder Devel stock; do
+          for profile in Phayndr Devel stock; do
             opt="$profile"; [ "$profile" = stock ] && opt=""
             echo "::group::Profile: $profile"
             if ! flatpak build --filesystem=home build-dir bash -euc "
@@ -108,27 +108,27 @@ jobs:
           path: _build/*/meson-logs/
           if-no-files-found: ignore
 
-      # Full build exactly as the manifest defines it (-Dprofile=Vinder).
-      - name: Build Vinder Flatpak bundle
+      # Full build exactly as the manifest defines it (-Dprofile=Phayndr).
+      - name: Build Phayndr Flatpak bundle
         run: |
           ver="${{ steps.meta.outputs.version }}"
           flatpak-builder --user --disable-rofiles-fuse --force-clean \
             --install-deps-from=flathub --state-dir=.flatpak-builder \
             --repo=repo build-dir-full "$MANIFEST"
-          flatpak build-bundle repo "Vinder-${ver}-x86_64.flatpak" "$APP_ID" stable
-          sha256sum "Vinder-${ver}-x86_64.flatpak" > SHA256SUMS
+          flatpak build-bundle repo "Phayndr-${ver}-x86_64.flatpak" "$APP_ID" stable
+          sha256sum "Phayndr-${ver}-x86_64.flatpak" > SHA256SUMS
 
       - name: Smoke-test the installed bundle (no display needed)
         run: |
           ver="${{ steps.meta.outputs.version }}"
-          flatpak install --user -y "./Vinder-${ver}-x86_64.flatpak"
+          flatpak install --user -y "./Phayndr-${ver}-x86_64.flatpak"
           flatpak info --user "$APP_ID"
           # The runner has no display, so starting the app would fail. Instead,
           # check that the binary exists and that every shared library it needs
           # can be found inside the sandbox (this catches /app/lib vs /app/lib64 problems).
           flatpak run --user --command=sh "$APP_ID" -c '
-            test -x /app/bin/nautilus
-            if LD_TRACE_LOADED_OBJECTS=1 /app/bin/nautilus 2>&1 | grep "not found"; then
+            test -x /app/bin/phayndr
+            if LD_TRACE_LOADED_OBJECTS=1 /app/bin/phayndr 2>&1 | grep "not found"; then
               echo "Missing shared libraries (see above)"; exit 1
             fi
             ls /app/lib/nautilus/extensions-4
@@ -138,9 +138,9 @@ jobs:
       - name: Upload bundle
         uses: actions/upload-artifact@v4
         with:
-          name: vinder-flatpak
+          name: phayndr-flatpak
           path: |
-            Vinder-*-x86_64.flatpak
+            Phayndr-*-x86_64.flatpak
             SHA256SUMS
           if-no-files-found: error
 
@@ -162,25 +162,25 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           ver="${{ needs.build.outputs.version }}"
           if [ "$tag" != "$ver" ]; then
-            echo "::error::Tag v$tag does not match Vinder version $ver in meson.build"
+            echo "::error::Tag v$tag does not match Phayndr version $ver in meson.build"
             exit 1
           fi
 
       - name: Download bundle
         uses: actions/download-artifact@v4
         with:
-          name: vinder-flatpak
+          name: phayndr-flatpak
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2
         with:
-          subject-path: Vinder-*-x86_64.flatpak
+          subject-path: Phayndr-*-x86_64.flatpak
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            Vinder-*-x86_64.flatpak
+            Phayndr-*-x86_64.flatpak
             SHA256SUMS
           body_path: RELEASE_NOTES_${{ needs.build.outputs.version }}.md
           fail_on_unmatched_files: true

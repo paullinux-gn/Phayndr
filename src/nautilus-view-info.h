@@ -6,7 +6,7 @@
 
 #pragma once
 
-/* Keep values in sync with the io.github.paullinux_gn.Vinder.FolderView schema enums: */
+/* Keep values in sync with the io.github.paullinux_gn.Phayndr.FolderView schema enums: */
 #define NAUTILUS_VIEW_LIST_ID            1
 #define NAUTILUS_VIEW_GRID_ID            2
 /* Special ids, not used by GSettings schemas: */

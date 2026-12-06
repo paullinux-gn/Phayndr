@@ -58,7 +58,7 @@ update_view_buttons (NautilusViewControls *self)
     if (location != NULL)
     {
         g_autoptr (NautilusFile) folder = nautilus_file_get (location);
-        const char *mode = vinder_folder_get_view_mode (folder);
+        const char *mode = phayndr_folder_get_view_mode (folder);
         if (mode != NULL)
         {
             tree = g_str_equal (mode, "tree");
@@ -105,13 +105,13 @@ on_view_button_toggled (AdwToggleGroup       *group,
     }
 
     g_autoptr (NautilusFile) folder = nautilus_file_get (location);
-    const char *previous_mode = vinder_folder_get_view_mode (folder);
+    const char *previous_mode = phayndr_folder_get_view_mode (folder);
     gboolean changed = g_strcmp0 (mode, previous_mode) != 0;
     NautilusFilesView *view = nautilus_window_slot_get_current_view (self->window_slot);
     gboolean reload_list = !grid && changed && view != NULL &&
                            nautilus_files_view_get_view_id (view) == NAUTILUS_VIEW_LIST_ID;
 
-    vinder_folder_set_view_mode (folder, mode);
+    phayndr_folder_set_view_mode (folder, mode);
 
     if (changed)
     {

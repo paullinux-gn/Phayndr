@@ -17,8 +17,8 @@
 #include <config.h>
 
 #include "nautilus-application.h"
-#include "vinder-interface.h"
-#include "vinder-thumbnail-preparation.h"
+#include "phayndr-interface.h"
+#include "phayndr-thumbnail-preparation.h"
 
 #include <adwaita.h>
 #include <gdk/gdk.h>
@@ -1070,7 +1070,7 @@ nautilus_application_startup (GApplication *app)
     G_APPLICATION_CLASS (nautilus_application_parent_class)->startup (G_APPLICATION (self));
 
     gtk_icon_theme_add_resource_path (gtk_icon_theme_get_for_display (gdk_display_get_default ()),
-                                      "/org/gnome/nautilus/vinder-app-icons");
+                                      "/org/gnome/nautilus/phayndr-app-icons");
     gtk_window_set_default_icon_name (APPLICATION_ID);
 
     /* initialize preferences and create the global GSettings objects */
@@ -1097,8 +1097,8 @@ nautilus_application_startup (GApplication *app)
     check_required_directories_async (self);
 
     nautilus_init_application_actions (self);
-    vinder_interface_setup (self);
-    vinder_thumbnail_preparation_start (app);
+    phayndr_interface_setup (self);
+    phayndr_thumbnail_preparation_start (app);
 
     g_signal_connect (self, "shutdown", G_CALLBACK (on_application_shutdown), NULL);
 
@@ -1257,7 +1257,7 @@ nautilus_application_window_added (GtkApplication *app,
 
     if (NAUTILUS_IS_WINDOW (window))
     {
-        vinder_interface_apply_window_appearance (window);
+        phayndr_interface_apply_window_appearance (window);
 
         self->windows = g_list_prepend (self->windows, window);
         g_signal_connect_swapped (window, "locations-changed",

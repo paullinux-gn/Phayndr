@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "vinder-thumbnail-preparation.h"
+#include "phayndr-thumbnail-preparation.h"
 #include <gtk/gtk.h>
 
 #include "nautilus-global-preferences.h"
 #include "nautilus-thumbnails.h"
-#include "vinder-thumbnail-scheduler.h"
+#include "phayndr-thumbnail-scheduler.h"
 
-/* Thumbnails are prepared once the user has left Vinder alone for this long. */
+/* Thumbnails are prepared once the user has left Phayndr alone for this long. */
 #define IDLE_MS 5000
 
 #define FOLDERS_KEY "vinder-thumbnail-folders"
@@ -19,7 +19,7 @@
 
 typedef struct
 {
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     GPowerProfileMonitor *power_monitor;
 } Preparation;
 
@@ -72,7 +72,7 @@ update_paused (Preparation *self)
     gboolean power_saver = g_power_profile_monitor_get_power_saver_enabled (self->power_monitor);
 
     /* Turning thumbnails back on, or leaving power saver, lets the work carry on. */
-    vinder_thumbnail_scheduler_set_paused (self->scheduler, thumbnails_off || power_saver);
+    phayndr_thumbnail_scheduler_set_paused (self->scheduler, thumbnails_off || power_saver);
 }
 
 static void
@@ -96,14 +96,14 @@ on_input_event_cb (GtkEventControllerLegacy *controller,
                    GdkEvent                 *event,
                    gpointer                  user_data)
 {
-    vinder_thumbnail_scheduler_notify_activity (user_data);
+    phayndr_thumbnail_scheduler_notify_activity (user_data);
 
     /* This capture-phase controller only records activity; never consume input. */
     return GDK_EVENT_PROPAGATE;
 }
 
 GtkEventController *
-vinder_thumbnail_preparation_activity_controller_new (VinderThumbnailScheduler *scheduler)
+phayndr_thumbnail_preparation_activity_controller_new (PhayndrThumbnailScheduler *scheduler)
 {
     GtkEventController *controller = gtk_event_controller_legacy_new ();
 
@@ -113,14 +113,14 @@ vinder_thumbnail_preparation_activity_controller_new (VinderThumbnailScheduler *
     return controller;
 }
 
-/* Activity only counts when it happens in one of Vinder's own windows. */
+/* Activity only counts when it happens in one of Phayndr's own windows. */
 static void
 watch_window_input (GtkApplication *application,
                     GtkWindow      *window,
                     gpointer        user_data)
 {
     gtk_widget_add_controller (GTK_WIDGET (window),
-                               vinder_thumbnail_preparation_activity_controller_new (user_data));
+                               phayndr_thumbnail_preparation_activity_controller_new (user_data));
 }
 
 /* ---- which folders ---- */
@@ -171,7 +171,7 @@ update_folders (Preparation *self)
     }
 
     g_ptr_array_add (paths, NULL);
-    vinder_thumbnail_scheduler_set_folders (self->scheduler, (const char * const *) paths->pdata);
+    phayndr_thumbnail_scheduler_set_folders (self->scheduler, (const char * const *) paths->pdata);
 }
 
 static void
@@ -188,7 +188,7 @@ static void
 on_shutdown (GApplication *application,
              gpointer      user_data)
 {
-    vinder_thumbnail_scheduler_stop (user_data);
+    phayndr_thumbnail_scheduler_stop (user_data);
 }
 
 static void
@@ -198,17 +198,17 @@ preparation_free (Preparation *self)
     g_signal_handlers_disconnect_by_data (self->power_monitor, self);
     g_clear_object (&self->power_monitor);
 
-    vinder_thumbnail_scheduler_stop (self->scheduler);
+    phayndr_thumbnail_scheduler_stop (self->scheduler);
     g_clear_object (&self->scheduler);
     g_free (self);
 }
 
 void
-vinder_thumbnail_preparation_start (GApplication *application)
+phayndr_thumbnail_preparation_start (GApplication *application)
 {
     Preparation *self = g_new0 (Preparation, 1);
 
-    self->scheduler = vinder_thumbnail_scheduler_new (THUMBNAIL_ATTRIBUTES, IDLE_MS,
+    self->scheduler = phayndr_thumbnail_scheduler_new (THUMBNAIL_ATTRIBUTES, IDLE_MS,
                                                       start_item, NULL);
     self->power_monitor = g_power_profile_monitor_dup_default ();
 
@@ -236,6 +236,6 @@ vinder_thumbnail_preparation_start (GApplication *application)
     update_paused (self);
     update_folders (self);
 
-    g_object_set_data_full (G_OBJECT (application), "vinder-thumbnail-preparation",
+    g_object_set_data_full (G_OBJECT (application), "phayndr-thumbnail-preparation",
                             self, (GDestroyNotify) preparation_free);
 }

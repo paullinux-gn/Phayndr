@@ -10,7 +10,7 @@
 #include <glib.h>
 #include "config.h"
 
-#define BOOKMARKS_FOLDER (g_str_equal (PROFILE, "Vinder") ? "vinder" : "gtk-3.0")
+#define BOOKMARKS_FOLDER (g_str_equal (PROFILE, "Phayndr") ? "vinder-split" : "gtk-3.0")
 
 static void
 test_bookmark (void)
@@ -353,11 +353,11 @@ test_bookmark_list_changed_signal_external (void)
 }
 
 static void
-test_vinder_bookmarks_independent (void)
+test_phayndr_bookmarks_independent (void)
 {
-    if (!g_str_equal (PROFILE, "Vinder"))
+    if (!g_str_equal (PROFILE, "Phayndr"))
     {
-        g_test_skip ("Vinder-specific shortcut storage");
+        g_test_skip ("Phayndr-specific shortcut storage");
         return;
     }
     const char *tmp = test_get_tmp_dir ();
@@ -365,26 +365,26 @@ test_vinder_bookmarks_independent (void)
     g_autofree char *legacy_dir = g_build_filename (tmp, "gtk-3.0", NULL);
     g_mkdir_with_parents (legacy_dir, 0700);
     g_autofree char *legacy_path = g_build_filename (legacy_dir, "bookmarks", NULL);
-    const char *original = "file:///tmp/vinder-shortcut Original\n";
+    const char *original = "file:///tmp/phayndr-shortcut Original\n";
     g_assert_true (g_file_set_contents (legacy_path, original, -1, NULL));
-    g_autoptr (GFile) location = g_file_new_for_uri ("file:///tmp/vinder-shortcut");
-    g_autoptr (GFile) private_file = g_file_new_build_filename (tmp, "vinder", "bookmarks", NULL);
+    g_autoptr (GFile) location = g_file_new_for_uri ("file:///tmp/phayndr-shortcut");
+    g_autoptr (GFile) private_file = g_file_new_build_filename (tmp, BOOKMARKS_FOLDER, "bookmarks", NULL);
     g_autoptr (NautilusBookmarkList) list = nautilus_bookmark_list_new ();
     ITER_CONTEXT_WHILE (!nautilus_bookmark_list_contains (list, location));
     nautilus_bookmark_list_remove (list, location);
-    ITER_CONTEXT_WHILE (file_has_string (private_file, "vinder-shortcut"));
+    ITER_CONTEXT_WHILE (file_has_string (private_file, "phayndr-shortcut"));
     g_autofree char *legacy_contents = NULL;
     g_assert_true (g_file_get_contents (legacy_path, &legacy_contents, NULL, NULL));
     g_assert_cmpstr (legacy_contents, ==, original);
     g_clear_object (&list);
 
-    /* Nautilus saves its own list again, then Vinder restarts with an empty list. */
+    /* Nautilus saves its own list again, then Phayndr restarts with an empty list. */
     g_assert_true (g_file_set_contents (legacy_path, original, -1, NULL));
     list = nautilus_bookmark_list_new ();
     ChangedSignalTestData loaded = { 0, 1 };
     g_signal_connect (list, "changed", G_CALLBACK (bookmark_list_changed_cb), &loaded);
     ITER_CONTEXT_WHILE (loaded.signal_count == 0);
-    g_assert_false (file_has_string (private_file, "vinder-shortcut"));
+    g_assert_false (file_has_string (private_file, "phayndr-shortcut"));
     g_assert_false (nautilus_bookmark_list_contains (list, location));
     g_clear_object (&list);
     test_clear_tmp_dir ();
@@ -398,7 +398,7 @@ main (int   argc,
 
     nautilus_ensure_extension_points ();
 
-    g_test_add_func ("/bookmark-list/vinder-independent", test_vinder_bookmarks_independent);
+    g_test_add_func ("/bookmark-list/phayndr-independent", test_phayndr_bookmarks_independent);
 
     g_test_add_func ("/bookmarks/basic",
                      test_bookmark);

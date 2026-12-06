@@ -57,8 +57,8 @@ static GFile *
 nautilus_bookmark_list_get_file (void)
 {
     g_autofree char *filename = NULL;
-    const char *bookmark_directory = g_str_equal (PROFILE, "Vinder") ? "vinder" :
-                                     g_str_equal (PROFILE, "VinderSplit") ? "vinder-split" :
+    /* Keep using the split build’s native bookmark directory. */
+    const char *bookmark_directory = g_str_equal (PROFILE, "Phayndr") ? "vinder-split" :
                                      "gtk-3.0";
 
     if (g_test_initialized () &&
@@ -192,11 +192,11 @@ nautilus_bookmarks_monitor_file (NautilusBookmarkList *bookmarks)
 }
 
 /* Import existing shortcuts once. An empty private file is intentional: never
- * fall back to GTK bookmarks after the user has removed all Vinder shortcuts. */
+ * fall back to GTK bookmarks after the user has removed all Phayndr shortcuts. */
 static void
-vinder_initialize_bookmarks (void)
+phayndr_initialize_bookmarks (void)
 {
-    if (!g_str_equal (PROFILE, "Vinder") && !g_str_equal (PROFILE, "VinderSplit"))
+    if (!g_str_equal (PROFILE, "Phayndr"))
     {
         return;
     }
@@ -212,7 +212,7 @@ vinder_initialize_bookmarks (void)
     if (!g_file_make_directory_with_parents (parent, NULL, &error) &&
         !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_EXISTS))
     {
-        g_warning ("Unable to create Vinder shortcuts folder: %s", error->message);
+        g_warning ("Unable to create Phayndr shortcuts folder: %s", error->message);
         return;
     }
     g_clear_error (&error);
@@ -234,14 +234,14 @@ vinder_initialize_bookmarks (void)
     g_autoptr (GFileOutputStream) stream = g_file_create (file, G_FILE_CREATE_PRIVATE, NULL, &error);
     if (stream == NULL && !g_error_matches (error, G_IO_ERROR, G_IO_ERROR_EXISTS))
     {
-        g_warning ("Unable to initialize Vinder shortcuts: %s", error->message);
+        g_warning ("Unable to initialize Phayndr shortcuts: %s", error->message);
     }
 }
 
 static void
 nautilus_bookmark_list_init (NautilusBookmarkList *bookmarks)
 {
-    vinder_initialize_bookmarks ();
+    phayndr_initialize_bookmarks ();
     nautilus_bookmark_list_load_file (bookmarks);
     nautilus_bookmarks_monitor_file (bookmarks);
 }

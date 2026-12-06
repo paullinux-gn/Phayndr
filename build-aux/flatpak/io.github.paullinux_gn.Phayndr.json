@@ -1,9 +1,9 @@
 {
-  "app-id": "io.github.paullinux_gn.VinderSplit",
+  "app-id": "io.github.paullinux_gn.Phayndr",
   "runtime": "org.gnome.Platform",
   "runtime-version": "51",
   "sdk": "org.gnome.Sdk",
-  "command": "nautilus",
+  "command": "phayndr",
   "finish-args": [
     "--device=dri",
     "--share=ipc",
@@ -151,7 +151,7 @@
         "--libdir=lib",
         "-Dfunctional_tests=false",
         "-Dsandbox_tests=false",
-        "-Ddomain_prefix=io.github.paullinux_gn.VinderSplit",
+        "-Ddomain_prefix=io.github.paullinux_gn.Phayndr",
         "-Dextract=true",
         "-Dlandlock=disabled",
         "-Dman=false",
@@ -180,7 +180,7 @@
       "name": "nautilus",
       "config-opts": [
         "--libdir=lib",
-        "-Dprofile=VinderSplit",
+        "-Dprofile=Phayndr",
         "-Dtests=none",
         "-Dselinux=disabled"
       ],
@@ -191,11 +191,11 @@
           "skip": [
             ".git",
             "subprojects/libgxdp",
-            "vinder-icon.png",
-            "vinder-icon-mica.png",
-            "vinder-icon-ocean.png",
-            "vinder-icon-orchid.png",
-            "vinder-icon-sunset.png"
+            "phayndr-icon.png",
+            "phayndr-icon-mica.png",
+            "phayndr-icon-ocean.png",
+            "phayndr-icon-orchid.png",
+            "phayndr-icon-sunset.png"
           ]
         },
         {

@@ -1,6 +1,6 @@
 # List of source files containing translatable strings.
 # Please keep this file sorted alphabetically.
-data/io.github.paullinux_gn.Vinder.gschema.xml
+data/io.github.paullinux_gn.Phayndr.gschema.xml
 data/nautilus-autorun-software.desktop.in
 data/org.gnome.Nautilus.desktop.in.in
 data/org.gnome.Nautilus.metainfo.xml.in.in
@@ -74,7 +74,7 @@ src/nautilus-ui-utilities.c
 src/nautilus-vfs-file.c
 src/nautilus-view-controls.c
 src/nautilus-window.c
-src/vinder-interface.c
+src/phayndr-interface.c
 src/nautilus-window-slot.c
 src/nautilus-x-content-bar.c
 src/resources/menu/nautilus-files-view-context-menus.ui

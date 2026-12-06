@@ -1,105 +1,46 @@
-# Vinder-split
+# Phayndr
 
-Vinder is a file manager for GNOME, based on [GNOME Files (Nautilus)](https://apps.gnome.org/Nautilus/). It combines familiar file management with a customisable interface, three folder views, independent sidebar shortcuts, and background thumbnail preparation.
+Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, keep a separate set of tabs in each pane, and switch to a single pane whenever you need more room. Phayndr builds on Vinder and [GNOME Files (Nautilus)](https://apps.gnome.org/Nautilus/).
 
-**Current release: [Vinder-split 1.0](https://github.com/paullinux-gn/Vinder-split/releases/tag/split-v1.0).** Vinder-split adds a two-pane workflow to the Vinder file manager and can be installed alongside GNOME Files and Vinder.
+## Two-pane browsing
 
-## Screenshots
+- Press **F3** or use the headerbar control to toggle the second pane. Press **F6** to focus the other pane.
+- Open a location in the other pane from the sidebar or folder path menu. Each pane has its own folder, history, and tab strip.
+- Reorder tabs within a pane or choose **Move Tab to Other Pane** from a tab’s context menu.
+- Drag the divider between the two file panes to resize them. Phayndr remembers their proportions across launches.
 
-### Dark and Light · expandable list view
+## Views and navigation
 
-A dark sidebar with a white file area, grouped sidebar sections, alternating row colours, and folders expanded directly in the list.
+- Switch among an icon grid, a list, and a list with expandable folders. Each folder remembers its view mode. Use **View Options** to adjust sorting, zoom, columns, captions, and hidden files.
+- Navigate with the segmented folder path or press **Ctrl+L** to enter a location. Path segments also accept file drops, and long paths scroll horizontally.
+- The sidebar groups **Places**, **Shortcuts**, and **Network**. It provides access to Home, Recent, Starred, Trash, mounted volumes, and network locations. **Computer** opens the filesystem root and uses the host root when it is available to the Flatpak.
+- Phayndr seeds its private shortcuts from GTK bookmarks on first use. Edits to those shortcuts are independent of GNOME Files.
 
-![Vinder in Dark and Light appearance, showing the PLACES, SHORTCUTS and NETWORK sidebar groups and an expandable folder list with alternating row colours](docs/screenshots/vinder-dark-and-light.png)
+## Appearance
 
-### Dark · icon view
+Open **Interface** from the main menu to choose **Follow System**, **Light**, **Dark**, or **Dark and Light**, which pairs a dark sidebar with a light file area. The rounded file area sits inside a background that meets the sidebar without a divider.
 
-Image thumbnails in a dark file area, with the segmented folder path and three-way view selector in the header.
+Adjust icon and thumbnail shadows with **Pop the Icons**, enable alternating list row colours, or choose a blur preset (**Off**, **Subtle**, **Glass**, or **Frosted**). Opacity, blur strength, menu blur, and scroll animation can be adjusted separately. Desktop backdrop blur depends on compositor support. The Flatpak integrates with the desktop’s font settings.
 
-![Vinder in Dark appearance, showing a grid of image thumbnails, the segmented folder path, and icon, list and expandable-list view controls](docs/screenshots/vinder-dark.png)
+## File management and thumbnails
 
-### Light · Interface settings
+Phayndr includes local and network browsing, search, drag-and-drop, batch renaming, Trash and restore, archive compression and extraction, file properties, and permission editing. It can launch associated applications and open the configured terminal in a folder. Device, network, and cloud-drive access depends on the services available on the desktop.
 
-Adjust appearance, icon shadows, alternating list rows, blur, opacity, and scroll animation from the Interface dialog.
-
-![Vinder in Light appearance with the Interface dialog open, showing theme choices, Pop the Icons, shadow strength, alternating list row colours, blur options, scroll animation, opacity and blur strength](docs/screenshots/vinder-interface.png)
-
-The screenshots show a Dutch desktop; Interface settings are displayed in English.
-
-## Features
-
-### Views and navigation
-
-- **Three-way segmented view selector:** icon view, list view, and list view with expandable folders.
-- **Per-folder view memory:** folders remember their last view mode, including whether list folders expand inline.
-- **Separate View Options button:** change icon size, sorting, hidden-file visibility, list columns, and icon captions as appropriate to the current view.
-- **Segmented folder path:** click parent folders to navigate, with a raised current-folder highlight and vertical dividers between segments. Folder drop targets and horizontal scrolling for long paths remain available. Click the current folder or use **Ctrl+L** to edit the location.
-- **Tabs and windows**, back/forward navigation, keyboard shortcuts, and drag-and-drop file management.
-- **Computer** at the top of the sidebar opens the filesystem root. The Flatpak uses the host root when it is exposed by Flatpak.
-
-### Sidebar and shortcuts
-
-- Rounded, inset panels organise the sidebar into **PLACES**, **SHORTCUTS**, and **NETWORK**, with a separate Computer entry.
-- Quick access to Home, Recent, starred files, Network, Trash, bookmarked folders, and mounted locations.
-- **Independent Vinder shortcuts:** existing GTK bookmarks are copied once when Vinder first creates its private list. Adding, removing, renaming, or reordering Vinder shortcuts then leaves Nautilus's bookmarks untouched. An empty Vinder list stays empty.
-- Removable devices, network mounts, and cloud-drive mounts appear when provided by the desktop and installed services. Cloud clients are not bundled.
-
-### Appearance
-
-Open the main menu and choose **Interface**:
-
-- **Light**, **Dark**, or **Dark and Light**; the mixed theme pairs a dark sidebar with a light file area.
-- **Rounded file area** with a surrounding background coordinated with the sidebar.
-- **Pop the Icons** and an adjustable **Shadow Strength (%)** for icon and thumbnail depth.
-- Optional **Alternating List Row Colors**, with clearer contrast in the light file area.
-- **Blur**, adjustable **Opacity (%)** and **Blur Strength**, plus a separate **Blur Menus** switch.
-- Optional **Scroll Animation** for the blurred interface.
-- **System-font integration**, including the Flatpak build.
-
-Desktop backdrop blur requires GNOME 51 or later and compatible compositor support.
-
-### Thumbnails and responsiveness
-
-- Startup and folder-loading optimisations reduce work on the foreground path.
-- **Idle thumbnail preparation** watches the configured Pictures folder for new and changed images while Vinder is running.
-- Preparation waits for inactivity in Vinder, uses low-priority background work, and pauses when interaction resumes.
-- Generated thumbnails are stored in the thumbnail cache and reused on later visits.
-- This preparation is limited to files directly inside the Pictures folder; it does not recursively scan the home directory or run as a separate always-on service.
-- Preferences control thumbnail display, subfolder searching, and counting files inside folders.
-
-### File management
-
-Vinder retains the core Nautilus file-management tools:
-
-- Open files with their associated applications; choose other applications when needed.
-- Create folders, copy, move, rename, batch rename, delete, and restore items from Trash.
-- Search files and folders, view recent items, and star files for quick access.
-- Compress and extract supported archives.
-- Inspect file properties, permissions, and available media information.
-- Browse mounted devices and network locations through the desktop's file services.
-- Use scripts and compatible extensions where installed.
-- Optional context-menu actions for creating links and deleting permanently; single- or double-click opening, folders-first sorting, and date/time formatting in Preferences.
-- **Open Terminal Here** opens the configured default terminal in the relevant folder, including from the folder path menu. Terminal integration depends on the host's terminal setup.
-
-## Install
-
-The 1.0 release includes source and a Flatpak bundle on the [GitHub release page](https://github.com/paullinux-gn/Vinder-split/releases/tag/split-v1.0). You can also build it from source or as a Flatpak using the Vinder-split manifest. The application ID is `io.github.paullinux_gn.VinderSplit`.
+While Phayndr is idle, it prepares cached thumbnails for files directly inside the configured folders. If no folders are configured, it uses Pictures. Background preparation pauses during user interaction or power saver mode and respects the thumbnail preferences.
 
 ## Build and run from source
 
-Install Meson, Ninja, a C toolchain, the Blueprint compiler, and the Nautilus development dependencies for your distribution, including GTK 4 and libadwaita. See [meson.build](meson.build) for the dependency versions required by this checkout. Runtime features use Bubblewrap, LocalSearch, and xdg-user-dirs-gtk.
-
-Build the **Vinder profile** to enable Vinder's application identity and independent shortcuts:
+Install Meson, Ninja, a C toolchain, Blueprint Compiler, and the development dependencies listed in [meson.build](meson.build), including GTK 4 and libadwaita.
 
 ```sh
-meson setup build -Dprofile=VinderSplit --prefix="$PWD/local"
+meson setup build -Dprofile=Phayndr --prefix="$PWD/local"
 meson compile -C build
 meson install -C build
 XDG_DATA_DIRS="$PWD/local/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
-  "$PWD/local/bin/nautilus" --new-window
+  "$PWD/local/bin/phayndr" --new-window
 ```
 
-The installed executable retains the name `nautilus`. Using `-Dprofile=Devel` instead builds the upstream development identity `org.gnome.Nautilus.Devel`.
+The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
 ## Build a Flatpak
 
@@ -107,42 +48,26 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 
 ```sh
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
-  --install-deps-from=flathub --repo=repo build-dir \
-  build-aux/flatpak/io.github.paullinux_gn.VinderSplit.json
-flatpak build-bundle repo Vinder-split-1.0-x86_64.flatpak \
-  io.github.paullinux_gn.VinderSplit stable
-flatpak install --user ./Vinder-split-1.0-x86_64.flatpak
+  --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
+  build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
+flatpak build-bundle flatpak-repo Phayndr-1.0.flatpak \
+  io.github.paullinux_gn.Phayndr stable
+flatpak install --user ./Phayndr-1.0.flatpak
+flatpak run io.github.paullinux_gn.Phayndr
 ```
 
-The original Vinder manifest remains available as `build-aux/flatpak/io.github.paullinux_gn.Vinder.json`.
+The [Vinder Split 1.0 release](https://github.com/paullinux-gn/Phayndr/releases/tag/split-v1.0) is the original release of the split-pane app. Its Flatpak keeps its original application ID and sandbox. Phayndr installs alongside it under its own ID.
 
-## Source, support, and licensing
+## Screenshots
 
-Vinder-split is developed and maintained by **Paul Beyens ([paullinux-gn](https://github.com/paullinux-gn))**. The inherited Nautilus authors are credited for the upstream code; they are not listed as members of the Vinder-split development team. GitHub's automatic Contributors list includes authors from the inherited Nautilus commit history.
+These screenshots were taken before the rename and show the inherited appearance options.
 
-Vinder-split builds on the work of Vinder and the [GNOME Nautilus contributors](https://gitlab.gnome.org/GNOME/nautilus). See [LICENSE](LICENSE) for licensing terms and [the 1.0 release notes](RELEASE_NOTES_1.0.md) for the release overview. Report issues on [GitHub](https://github.com/paullinux-gn/Vinder-split/issues).
+| Dark and Light with expandable folders | Dark with icon view | Light with Interface settings |
+| --- | --- | --- |
+| ![Dark sidebar and light expandable folder list](docs/screenshots/phayndr-dark-and-light.png) | ![Dark file area with image thumbnails](docs/screenshots/phayndr-dark.png) | ![Interface settings in light appearance](docs/screenshots/phayndr-interface.png) |
 
-## Nautilus backend fixes
+## Support and licensing
 
-Vinder's Flatpak builds Nautilus-derived code from the Vinder checkout. Stock
-Nautilus updates and GNOME runtime updates do not replace Vinder's application
-code. Build and publish Vinder releases from reviewed Vinder revisions.
+Phayndr is maintained by [Paul Beyens](https://github.com/paullinux-gn), with upstream code from [Vinder](https://github.com/paullinux-gn/vinder) and the [GNOME Nautilus contributors](https://gitlab.gnome.org/GNOME/nautilus). See [LICENSE](LICENSE) and report issues on [GitHub](https://github.com/paullinux-gn/Phayndr/issues).
 
-Run `build-aux/review-nautilus-upstream.sh` from a Vinder branch to fetch GNOME
-Nautilus into a dedicated Git ref and list upstream commits with their changed
-files. The command leaves your branch and working tree alone.
-
-Review individual fixes for file operations, filesystem and mount handling,
-search, and thumbnailing. Inspect each patch and its dependencies with
-`git show <commit>`. The review list also includes frontend changes, so read
-the diff before deciding what to bring over.
-
-On a clean branch based on Vinder, cherry-pick a self-contained fix with
-`git cherry-pick -x <commit>`. For mixed patches, port the backend change by
-hand and record the upstream commit in the commit message. Keep Vinder on its
-fork by avoiding whole-branch merges and rebases onto Nautilus.
-
-Before releasing a backport, run the tests for the affected code and build the
-Vinder Flatpak. Check the feature the patch fixes, the Computer sidebar entry,
-host file launching and thumbnails, and the Interface themes and blur controls
-in the resulting build.
+For upstream maintenance, [review-nautilus-upstream.sh](build-aux/review-nautilus-upstream.sh) lists Nautilus changes in a dedicated Git ref for review and selective backporting.

@@ -88,7 +88,7 @@ typedef enum
     NAUTILUS_OPEN_FLAG_OTHER_PANE       = 1 << 5,
 } G_GNUC_FLAG_ENUM NautilusOpenFlags;
 
-/* See io.github.paullinux_gn.Vinder.SearchFilterTimeType schema */
+/* See io.github.paullinux_gn.Phayndr.SearchFilterTimeType schema */
 typedef enum {
     NAUTILUS_SEARCH_TIME_TYPE_LAST_MODIFIED = 0,
     NAUTILUS_SEARCH_TIME_TYPE_LAST_ACCESS,

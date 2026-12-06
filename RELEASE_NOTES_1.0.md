@@ -1,8 +1,12 @@
-# Vinder-split 1.0
+# Phayndr release history
+
+## Vinder Split 1.0
+
+Vinder Split was the original name of Phayndr. The notes below describe the archived `split-v1.0` release. For the current Phayndr build, see the [README](README.md).
 
 Vinder-split 1.0 is the first release of the split-pane file manager, built on Vinder and GNOME Files (Nautilus).
 
-## Highlights
+### Highlights
 
 - Browse two folders side by side, with an independent tab set in each pane.
 - Switch between single-pane and duo-pane layouts from the headerbar or with **F3**.
@@ -12,9 +16,9 @@ Vinder-split 1.0 is the first release of the split-pane file manager, built on V
 - Keep Vinder-split settings separate from Vinder and GNOME Files.
 - Retain Vinder's appearance controls, folder views, sidebar, and file-management features.
 
-## Build from source
+### Build the archived release
 
-The release source can be built with Meson, Ninja, the Blueprint compiler, and the GTK 4/libadwaita development dependencies required by this checkout:
+Check out `split-v1.0` before using these commands. The release source can be built with Meson, Ninja, the Blueprint compiler, and the GTK 4/libadwaita development dependencies required by this checkout:
 
 ```sh
 meson setup build -Dprofile=VinderSplit --prefix="$PWD/local"

@@ -45,7 +45,7 @@ menu app_menu {
   section {
     item {
       label: _("Interface");
-      action: "app.vinder-interface";
+      action: "app.phayndr-interface";
     }
   }
 
@@ -66,7 +66,7 @@ menu app_menu {
     }
 
     item {
-      label: _("_About Vinder");
+      label: _("_About Phayndr");
       action: "app.about";
     }
   }
@@ -146,7 +146,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
 
   styles [
     "view",
-    "vinder-window",
+    "phayndr-window",
   ]
 
   $NautilusShortcutManager {
@@ -163,7 +163,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
           sidebar-width-fraction: 0.23;
           min-sidebar-width: 220;
 
-          styles ["vinder-split-view"]
+          styles ["phayndr-split-view"]
 
           sidebar: Adw.ToolbarView {
             reveal-bottom-bars: bind progress_indicator.reveal;
@@ -177,9 +177,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
                 icon-name: "nautilus-edit-find";
               }
 
-              title-widget: Adw.WindowTitle window_title {
-                title: "Vinder";
-              };
+              title-widget: Adw.WindowTitle window_title {};
 
               [end]
               MenuButton {
@@ -205,7 +203,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
           };
 
           content: Box {
-            styles ["vinder-content-surround"]
+            styles ["phayndr-content-surround"]
 
             Adw.Bin {
               hexpand: true;
@@ -216,10 +214,10 @@ template $NautilusWindow: Adw.ApplicationWindow {
               margin-start: 8;
               margin-end: 8;
 
-              styles ["vinder-content-card"]
+              styles ["phayndr-content-card"]
 
               child: Adw.ToolbarView files_toolbar_view {
-                styles ["vinder-content"]
+                styles ["phayndr-content"]
 
                 [top]
                 $NautilusToolbar toolbar {
@@ -239,7 +237,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
                   resize-end-child: true;
                   shrink-start-child: false;
                   shrink-end-child: false;
-                  styles ["vinder-pane-split"]
+                  styles ["phayndr-pane-split"]
 
                   start-child: Box main_tab_bar_container {
                     orientation: horizontal;
@@ -285,7 +283,7 @@ template $NautilusWindow: Adw.ApplicationWindow {
                   position: 0;
                   shrink-start-child: false;
                   shrink-end-child: false;
-                  styles ["vinder-pane-split"]
+                  styles ["phayndr-pane-split"]
 
                   start-child: Box main_pane {
                     width-request: 220;

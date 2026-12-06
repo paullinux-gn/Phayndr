@@ -18,5 +18,7 @@ build/
 /*.syscap
 /heaptrack.nautilus.*
 *.flatpak
+/Phayndr-*.png
 /Vinder-*.png
+/phayndr-*.png
 /vinder-*.png

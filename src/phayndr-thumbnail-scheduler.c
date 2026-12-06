@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "vinder-thumbnail-scheduler.h"
+#include "phayndr-thumbnail-scheduler.h"
 
 #define BATCH_SIZE 32
 
@@ -23,13 +23,13 @@ typedef struct
     GList *batch;
 } ScanJob;
 
-struct _VinderThumbnailScheduler
+struct _PhayndrThumbnailScheduler
 {
     GObject parent_instance;
 
     char *attributes;
     gint64 idle_us;
-    VinderThumbnailItemFunc item_func;
+    PhayndrThumbnailItemFunc item_func;
     gpointer user_data;
 
     GPtrArray *watches;
@@ -46,9 +46,9 @@ struct _VinderThumbnailScheduler
     guint wait_source;
 };
 
-G_DEFINE_FINAL_TYPE (VinderThumbnailScheduler, vinder_thumbnail_scheduler, G_TYPE_OBJECT)
+G_DEFINE_FINAL_TYPE (PhayndrThumbnailScheduler, phayndr_thumbnail_scheduler, G_TYPE_OBJECT)
 
-static void arm (VinderThumbnailScheduler *self);
+static void arm (PhayndrThumbnailScheduler *self);
 static void schedule_step (GTask *task);
 
 static void
@@ -76,20 +76,20 @@ scan_job_free (ScanJob *job)
 }
 
 static gint64
-ready_time (VinderThumbnailScheduler *self)
+ready_time (PhayndrThumbnailScheduler *self)
 {
     return MAX (self->last_activity_us + self->idle_us, self->not_before_us);
 }
 
 static gboolean
-is_ready (VinderThumbnailScheduler *self)
+is_ready (PhayndrThumbnailScheduler *self)
 {
     return !self->stopped && !self->paused &&
            g_get_monotonic_time () >= ready_time (self);
 }
 
 static Watch *
-find_watch (VinderThumbnailScheduler *self,
+find_watch (PhayndrThumbnailScheduler *self,
             const char               *path)
 {
     for (guint i = 0; i < self->watches->len; i++)
@@ -106,7 +106,7 @@ find_watch (VinderThumbnailScheduler *self,
 }
 
 static Watch *
-next_dirty_watch (VinderThumbnailScheduler *self)
+next_dirty_watch (PhayndrThumbnailScheduler *self)
 {
     for (guint i = 0; i < self->watches->len; i++)
     {
@@ -165,7 +165,7 @@ scan_step (gpointer user_data)
 {
     /* The idle source handed us one reference; it is released when we return. */
     g_autoptr (GTask) task = user_data;
-    VinderThumbnailScheduler *self = g_task_get_source_object (task);
+    PhayndrThumbnailScheduler *self = g_task_get_source_object (task);
     ScanJob *job = g_task_get_task_data (task);
     g_autoptr (GFileInfo) info = NULL;
     g_autoptr (GFile) file = NULL;
@@ -240,7 +240,7 @@ on_scan_done (GObject      *source,
               GAsyncResult *result,
               gpointer      user_data)
 {
-    VinderThumbnailScheduler *self = VINDER_THUMBNAIL_SCHEDULER (source);
+    PhayndrThumbnailScheduler *self = PHAYNDR_THUMBNAIL_SCHEDULER (source);
 
     /* The outcome does not matter: a failed folder is simply tried again when it changes. */
     g_task_propagate_boolean (G_TASK (result), NULL);
@@ -255,7 +255,7 @@ on_scan_done (GObject      *source,
 }
 
 static void
-start_scan (VinderThumbnailScheduler *self,
+start_scan (PhayndrThumbnailScheduler *self,
             Watch                    *watch)
 {
     ScanJob *job = g_new0 (ScanJob, 1);
@@ -279,7 +279,7 @@ start_scan (VinderThumbnailScheduler *self,
 }
 
 static void
-abort_scan (VinderThumbnailScheduler *self)
+abort_scan (PhayndrThumbnailScheduler *self)
 {
     g_autoptr (GTask) task = g_steal_pointer (&self->active);
 
@@ -301,7 +301,7 @@ abort_scan (VinderThumbnailScheduler *self)
 /* ---- deciding when to work ---- */
 
 static void
-run (VinderThumbnailScheduler *self)
+run (PhayndrThumbnailScheduler *self)
 {
     if (self->active != NULL)
     {
@@ -325,7 +325,7 @@ run (VinderThumbnailScheduler *self)
 static gboolean
 on_wait_elapsed (gpointer user_data)
 {
-    VinderThumbnailScheduler *self = user_data;
+    PhayndrThumbnailScheduler *self = user_data;
 
     self->wait_source = 0;
 
@@ -345,7 +345,7 @@ on_wait_elapsed (gpointer user_data)
 /* Makes sure exactly one timer is pending when there is work that is only waiting for
  * the user to be idle, and none otherwise. */
 static void
-arm (VinderThumbnailScheduler *self)
+arm (PhayndrThumbnailScheduler *self)
 {
     gint64 delay_us;
 
@@ -376,7 +376,7 @@ on_folder_changed (GFileMonitor      *monitor,
                    GFileMonitorEvent  event,
                    gpointer           user_data)
 {
-    VinderThumbnailScheduler *self = user_data;
+    PhayndrThumbnailScheduler *self = user_data;
 
     switch (event)
     {
@@ -407,7 +407,7 @@ on_folder_changed (GFileMonitor      *monitor,
 }
 
 static Watch *
-watch_new (VinderThumbnailScheduler *self,
+watch_new (PhayndrThumbnailScheduler *self,
            const char               *path)
 {
     Watch *watch = g_new0 (Watch, 1);
@@ -425,10 +425,10 @@ watch_new (VinderThumbnailScheduler *self,
 }
 
 void
-vinder_thumbnail_scheduler_set_folders (VinderThumbnailScheduler *self,
+phayndr_thumbnail_scheduler_set_folders (PhayndrThumbnailScheduler *self,
                                         const char * const       *paths)
 {
-    g_return_if_fail (VINDER_IS_THUMBNAIL_SCHEDULER (self));
+    g_return_if_fail (PHAYNDR_IS_THUMBNAIL_SCHEDULER (self));
 
     if (self->stopped)
     {
@@ -468,18 +468,18 @@ vinder_thumbnail_scheduler_set_folders (VinderThumbnailScheduler *self,
 /* ---- public API ---- */
 
 void
-vinder_thumbnail_scheduler_notify_activity (VinderThumbnailScheduler *self)
+phayndr_thumbnail_scheduler_notify_activity (PhayndrThumbnailScheduler *self)
 {
-    g_return_if_fail (VINDER_IS_THUMBNAIL_SCHEDULER (self));
+    g_return_if_fail (PHAYNDR_IS_THUMBNAIL_SCHEDULER (self));
 
     self->last_activity_us = g_get_monotonic_time ();
 }
 
 void
-vinder_thumbnail_scheduler_set_paused (VinderThumbnailScheduler *self,
+phayndr_thumbnail_scheduler_set_paused (PhayndrThumbnailScheduler *self,
                                        gboolean                  paused)
 {
-    g_return_if_fail (VINDER_IS_THUMBNAIL_SCHEDULER (self));
+    g_return_if_fail (PHAYNDR_IS_THUMBNAIL_SCHEDULER (self));
 
     if (self->paused != !!paused)
     {
@@ -489,9 +489,9 @@ vinder_thumbnail_scheduler_set_paused (VinderThumbnailScheduler *self,
 }
 
 void
-vinder_thumbnail_scheduler_stop (VinderThumbnailScheduler *self)
+phayndr_thumbnail_scheduler_stop (PhayndrThumbnailScheduler *self)
 {
-    g_return_if_fail (VINDER_IS_THUMBNAIL_SCHEDULER (self));
+    g_return_if_fail (PHAYNDR_IS_THUMBNAIL_SCHEDULER (self));
 
     self->stopped = TRUE;
     g_clear_handle_id (&self->wait_source, g_source_remove);
@@ -499,13 +499,13 @@ vinder_thumbnail_scheduler_stop (VinderThumbnailScheduler *self)
     g_ptr_array_set_size (self->watches, 0);
 }
 
-VinderThumbnailScheduler *
-vinder_thumbnail_scheduler_new (const char              *attributes,
+PhayndrThumbnailScheduler *
+phayndr_thumbnail_scheduler_new (const char              *attributes,
                                 guint                    idle_ms,
-                                VinderThumbnailItemFunc  item_func,
+                                PhayndrThumbnailItemFunc  item_func,
                                 gpointer                 user_data)
 {
-    VinderThumbnailScheduler *self = g_object_new (VINDER_TYPE_THUMBNAIL_SCHEDULER, NULL);
+    PhayndrThumbnailScheduler *self = g_object_new (PHAYNDR_TYPE_THUMBNAIL_SCHEDULER, NULL);
 
     self->attributes = g_strdup (attributes);
     self->idle_us = (gint64) idle_ms * 1000;
@@ -518,37 +518,37 @@ vinder_thumbnail_scheduler_new (const char              *attributes,
 }
 
 static void
-vinder_thumbnail_scheduler_dispose (GObject *object)
+phayndr_thumbnail_scheduler_dispose (GObject *object)
 {
-    VinderThumbnailScheduler *self = VINDER_THUMBNAIL_SCHEDULER (object);
+    PhayndrThumbnailScheduler *self = PHAYNDR_THUMBNAIL_SCHEDULER (object);
 
-    vinder_thumbnail_scheduler_stop (self);
+    phayndr_thumbnail_scheduler_stop (self);
 
-    G_OBJECT_CLASS (vinder_thumbnail_scheduler_parent_class)->dispose (object);
+    G_OBJECT_CLASS (phayndr_thumbnail_scheduler_parent_class)->dispose (object);
 }
 
 static void
-vinder_thumbnail_scheduler_finalize (GObject *object)
+phayndr_thumbnail_scheduler_finalize (GObject *object)
 {
-    VinderThumbnailScheduler *self = VINDER_THUMBNAIL_SCHEDULER (object);
+    PhayndrThumbnailScheduler *self = PHAYNDR_THUMBNAIL_SCHEDULER (object);
 
     g_ptr_array_free (self->watches, TRUE);
     g_free (self->attributes);
 
-    G_OBJECT_CLASS (vinder_thumbnail_scheduler_parent_class)->finalize (object);
+    G_OBJECT_CLASS (phayndr_thumbnail_scheduler_parent_class)->finalize (object);
 }
 
 static void
-vinder_thumbnail_scheduler_class_init (VinderThumbnailSchedulerClass *klass)
+phayndr_thumbnail_scheduler_class_init (PhayndrThumbnailSchedulerClass *klass)
 {
     GObjectClass *object_class = G_OBJECT_CLASS (klass);
 
-    object_class->dispose = vinder_thumbnail_scheduler_dispose;
-    object_class->finalize = vinder_thumbnail_scheduler_finalize;
+    object_class->dispose = phayndr_thumbnail_scheduler_dispose;
+    object_class->finalize = phayndr_thumbnail_scheduler_finalize;
 }
 
 static void
-vinder_thumbnail_scheduler_init (VinderThumbnailScheduler *self)
+phayndr_thumbnail_scheduler_init (PhayndrThumbnailScheduler *self)
 {
     self->watches = g_ptr_array_new_with_free_func ((GDestroyNotify) watch_free);
 }

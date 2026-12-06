@@ -2,7 +2,7 @@ tracker_sandbox = find_program('localsearch')
 
 tests = {
   'test-bookmarks': {},
-  'test-vinder-blur-css': {},
+  'test-phayndr-blur-css': {},
   'test-directory': {},
   'test-file': {},
   'test-file-metadata': {},
@@ -25,13 +25,13 @@ tests = {
   'test-nautilus-search-engine-simple': {},
   'test-scripts-monitor': {},
   'test-ui-utilities': {},
-  'test-vinder-settings-migration': {},
-  'test-vinder-thumbnail-scheduler': {},
+  'test-phayndr-settings-migration': {},
+  'test-phayndr-thumbnail-scheduler': {},
 }
 
-# The input activity controller exists only in Vinder and Vinder Devel profiles.
+# The input activity controller exists only in Phayndr and Devel profiles.
 if get_option('profile') != ''
-  tests += {'test-vinder-activity-controller': {}}
+  tests += {'test-phayndr-activity-controller': {}}
 endif
 
 foreach test_name, extra_args : tests

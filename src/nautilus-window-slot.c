@@ -274,7 +274,7 @@ nautilus_window_slot_get_view_id_for_location (NautilusWindowSlot *self,
     }
 
     g_autoptr (NautilusFile) folder = nautilus_file_get (effective_location);
-    const char *mode = vinder_folder_get_view_mode (folder);
+    const char *mode = phayndr_folder_get_view_mode (folder);
 
     if (g_strcmp0 (mode, "grid") == 0)
     {
@@ -1098,11 +1098,11 @@ change_files_view_mode (NautilusWindowSlot *self,
     if (self->location != NULL)
     {
         g_autoptr (NautilusFile) folder = nautilus_file_get (self->location);
-        const char *saved = vinder_folder_get_view_mode (folder);
+        const char *saved = phayndr_folder_get_view_mode (folder);
         gboolean tree = saved != NULL ? g_str_equal (saved, "tree")
                                       : g_settings_get_boolean (nautilus_list_view_preferences,
                                                                  NAUTILUS_PREFERENCES_LIST_VIEW_USE_TREE);
-        vinder_folder_set_view_mode (folder, view_id == NAUTILUS_VIEW_GRID_ID ? "grid" : tree ? "tree" : "list");
+        phayndr_folder_set_view_mode (folder, view_id == NAUTILUS_VIEW_GRID_ID ? "grid" : tree ? "tree" : "list");
     }
 
     nautilus_window_slot_set_view_id (self, view_id);
@@ -1390,7 +1390,7 @@ nautilus_window_slot_init (NautilusWindowSlot *self)
                     self->default_view_id != NAUTILUS_VIEW_GRID_ID))
     {
         g_warning ("Invalid value stored for 'default-folder-viewer' key for "
-                   "the 'io.github.paullinux_gn.Vinder.preferences' schemas. Installed "
+                   "the 'io.github.paullinux_gn.Phayndr.preferences' schemas. Installed "
                    "schemas may be outdated. Falling back to 'list-view'.");
         self->default_view_id = NAUTILUS_VIEW_LIST_ID;
     }

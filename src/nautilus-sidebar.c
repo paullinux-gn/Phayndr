@@ -389,7 +389,7 @@ list_box_header_func (GtkListBoxRow *row,
     }
 
     gboolean follows_computer = before != NULL &&
-                                gtk_widget_has_css_class (GTK_WIDGET (before), "vinder-computer-row");
+                                gtk_widget_has_css_class (GTK_WIDGET (before), "phayndr-computer-row");
     gboolean starts_section = before == NULL ||
                               before_section_type != row_section_type ||
                               follows_computer;
@@ -423,7 +423,7 @@ list_box_header_func (GtkListBoxRow *row,
             {
                 header = gtk_label_new (caption);
                 gtk_label_set_xalign (GTK_LABEL (header), 0.5);
-                gtk_widget_add_css_class (header, "vinder-places-caption");
+                gtk_widget_add_css_class (header, "phayndr-places-caption");
             }
             else
             {
@@ -528,7 +528,7 @@ add_place (NautilusSidebar           *sidebar,
     if (g_strcmp0 (uri, SCHEME_RECENT ":///") == 0 ||
         g_strcmp0 (uri, SCHEME_TRASH ":///") == 0)
     {
-        gtk_widget_add_css_class (row, "vinder-sidebar-divider");
+        gtk_widget_add_css_class (row, "phayndr-sidebar-divider");
     }
 
     gtk_list_box_insert (GTK_LIST_BOX (sidebar->list_box), GTK_WIDGET (row), -1);
@@ -797,7 +797,7 @@ update_places (NautilusSidebar *sidebar)
                                         _("Computer"), start_icon, NULL, computer_uri,
                                         NULL, NULL, NULL, NULL, 0,
                                         _("Open the filesystem root"));
-    gtk_widget_add_css_class (computer_row, "vinder-computer-row");
+    gtk_widget_add_css_class (computer_row, "phayndr-computer-row");
     g_object_unref (start_icon);
 
     /* home folder */
@@ -3632,7 +3632,7 @@ nautilus_sidebar_init (NautilusSidebar *sidebar)
     sidebar->list_box = gtk_list_box_new ();
     gtk_widget_add_css_class (sidebar->list_box, "navigation-sidebar");
     /* Remove this class to restore the original sidebar styling. */
-    gtk_widget_add_css_class (sidebar->list_box, "vinder-sidebar-frames");
+    gtk_widget_add_css_class (sidebar->list_box, "phayndr-sidebar-frames");
 
     gtk_list_box_set_header_func (GTK_LIST_BOX (sidebar->list_box),
                                   list_box_header_func, sidebar, NULL);

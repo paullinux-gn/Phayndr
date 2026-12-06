@@ -2,12 +2,12 @@
 
 #include <config.h>
 
-#include "vinder-interface.h"
+#include "phayndr-interface.h"
 
 #include <glib/gi18n.h>
 
 #include "nautilus-global-preferences.h"
-#include "vinder-blur-css.h"
+#include "phayndr-blur-css.h"
 
 static void
 update_appearance (GSettings           *settings,
@@ -15,7 +15,7 @@ update_appearance (GSettings           *settings,
                    NautilusApplication *self)
 {
     g_autofree char *appearance = g_settings_get_string (settings, key);
-    GAction *action = g_action_map_lookup_action (G_ACTION_MAP (self), key);
+    GAction *action = g_action_map_lookup_action (G_ACTION_MAP (self), "phayndr-appearance");
     gboolean mixed = g_str_equal (appearance, "dark-and-light");
 
     AdwColorScheme scheme = ADW_COLOR_SCHEME_FORCE_DARK;
@@ -38,11 +38,11 @@ update_appearance (GSettings           *settings,
 
         if (mixed)
         {
-            gtk_widget_add_css_class (window, "vinder-dark-and-light");
+            gtk_widget_add_css_class (window, "phayndr-dark-and-light");
         }
         else
         {
-            gtk_widget_remove_css_class (window, "vinder-dark-and-light");
+            gtk_widget_remove_css_class (window, "phayndr-dark-and-light");
         }
     }
 }
@@ -52,7 +52,7 @@ change_appearance (GSimpleAction *action,
                    GVariant      *value,
                    gpointer       user_data)
 {
-    g_settings_set_value (nautilus_preferences, g_action_get_name (G_ACTION (action)), value);
+    g_settings_set_value (nautilus_preferences, "vinder-appearance", value);
 }
 
 /* Per-application state of the blur stylesheet. */
@@ -75,7 +75,7 @@ interface_state_free (InterfaceState *state)
 static InterfaceState *
 interface_state (NautilusApplication *self)
 {
-    return g_object_get_data (G_OBJECT (self), "vinder-interface-state");
+    return g_object_get_data (G_OBJECT (self), "phayndr-interface-state");
 }
 
 static void
@@ -86,7 +86,7 @@ update_blur_css (NautilusApplication *self)
 
     if (g_settings_get_boolean (nautilus_preferences, "vinder-blur"))
     {
-        css = vinder_blur_css_build (g_settings_get_double (nautilus_preferences, "vinder-blur-opacity"),
+        css = phayndr_blur_css_build (g_settings_get_double (nautilus_preferences, "vinder-blur-opacity"),
                                      g_settings_get_double (nautilus_preferences, "vinder-blur-strength"),
                                      g_settings_get_boolean (nautilus_preferences, "vinder-menu-blur"),
                                      state->top_bar_height,
@@ -130,7 +130,7 @@ schedule_blur_update (NautilusApplication *self)
 static void
 sync_blur_toggle (NautilusApplication *self)
 {
-    GAction *toggle = g_action_map_lookup_action (G_ACTION_MAP (self), "vinder-blur");
+    GAction *toggle = g_action_map_lookup_action (G_ACTION_MAP (self), "phayndr-blur");
 
     g_simple_action_set_state (G_SIMPLE_ACTION (toggle),
                               g_variant_new_boolean (g_settings_get_boolean (nautilus_preferences,
@@ -147,7 +147,7 @@ on_blur_setting_changed (GSettings           *settings,
 }
 
 void
-vinder_interface_set_top_bar_height (NautilusApplication *self,
+phayndr_interface_set_top_bar_height (NautilusApplication *self,
                                      int                  height)
 {
     InterfaceState *state = interface_state (self);
@@ -160,7 +160,7 @@ vinder_interface_set_top_bar_height (NautilusApplication *self,
 }
 
 void
-vinder_interface_set_column_header_height (NautilusApplication *self,
+phayndr_interface_set_column_header_height (NautilusApplication *self,
                                            int                  height)
 {
     InterfaceState *state = interface_state (self);
@@ -203,8 +203,8 @@ update_icon_shadow_strength (GSettings           *settings,
 {
     int strength = (int) g_settings_get_double (settings, "vinder-icon-shadow-strength");
     g_autofree char *css = g_strdup_printf (
-        ".vinder-content.pop-icons { --vinder-icon-shadow-strength: %d%%;"
-        " --vinder-icon-shadow-lift: %d; }", strength, strength);
+        ".phayndr-content.pop-icons { --vinder-icon-shadow-strength: %d%%;"
+        " --phayndr-icon-shadow-lift: %d; }", strength, strength);
 
     GtkCssProvider *provider = g_object_get_data (G_OBJECT (self), "icon-shadow-provider");
 
@@ -316,7 +316,7 @@ add_interface_slider (AdwPreferencesGroup *group,
                                                     G_CALLBACK (on_slider_value_changed), binding);
     binding->settings_handler = g_signal_connect (nautilus_preferences, changed_signal,
                                                   G_CALLBACK (on_slider_setting_changed), binding);
-    g_object_set_data_full (G_OBJECT (adjustment), "vinder-slider-binding", binding,
+    g_object_set_data_full (G_OBJECT (adjustment), "phayndr-slider-binding", binding,
                             (GDestroyNotify) slider_binding_free);
 
     adw_action_row_add_suffix (row, scale);
@@ -573,7 +573,7 @@ create_appearance_selector (void)
 static const char *
 current_blur_preset (void)
 {
-    return vinder_blur_preset_match (g_settings_get_boolean (nautilus_preferences, "vinder-blur"),
+    return phayndr_blur_preset_match (g_settings_get_boolean (nautilus_preferences, "vinder-blur"),
                                      g_settings_get_double (nautilus_preferences, "vinder-blur-opacity"),
                                      g_settings_get_double (nautilus_preferences, "vinder-blur-strength"));
 }
@@ -584,7 +584,7 @@ on_blur_preset_toggled (AdwToggleGroup *group,
                         gpointer        user_data)
 {
     const char *name = adw_toggle_group_get_active_name (group);
-    const VinderBlurPreset *preset = vinder_blur_preset_find (name);
+    const PhayndrBlurPreset *preset = phayndr_blur_preset_find (name);
 
     if (preset == NULL)
     {
@@ -635,7 +635,7 @@ create_blur_preset_row (void)
     {
         AdwToggle *toggle = adw_toggle_new ();
 
-        g_return_val_if_fail (vinder_blur_preset_find (presets[i].name) != NULL, NULL);
+        g_return_val_if_fail (phayndr_blur_preset_find (presets[i].name) != NULL, NULL);
 
         adw_toggle_set_name (toggle, presets[i].name);
         adw_toggle_set_label (toggle, presets[i].label);
@@ -695,7 +695,7 @@ action_interface (GSimpleAction *action,
     adw_preferences_page_add (page, themes);
 
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (blur), _("Blur"));
-    gtk_actionable_set_action_name (GTK_ACTIONABLE (blur), "app.vinder-blur");
+    gtk_actionable_set_action_name (GTK_ACTIONABLE (blur), "app.phayndr-blur");
     adw_preferences_group_add (group, GTK_WIDGET (blur));
     adw_preferences_group_add (group, create_blur_preset_row ());
     adw_preferences_row_set_title (ADW_PREFERENCES_ROW (menu_blur), _("Blur Menus"));
@@ -713,7 +713,7 @@ action_interface (GSimpleAction *action,
     AdwPreferencesGroup *sliders = ADW_PREFERENCES_GROUP (adw_preferences_group_new ());
     g_autofree char *header_limits = g_strdup_printf (
         _("With Scroll Animation on, toolbars and column headers use at most %d%% opacity and %d blur, so content stays readable behind them."),
-        VINDER_HEADER_MAX_OPACITY, VINDER_HEADER_MAX_BLUR);
+        PHAYNDR_HEADER_MAX_OPACITY, PHAYNDR_HEADER_MAX_BLUR);
 
     adw_preferences_group_set_description (sliders, header_limits);
     add_interface_slider (sliders, _("Opacity (%)"), "vinder-blur-opacity", 100);
@@ -726,13 +726,13 @@ action_interface (GSimpleAction *action,
 
 static const GActionEntry interface_entries[] =
 {
-    { .name = "vinder-appearance", .parameter_type = "s", .state = "\"light\"", .change_state = change_appearance },
-    { .name = "vinder-blur", .state = "false", .change_state = change_blur },
-    { .name = "vinder-interface", .activate = action_interface },
+    { .name = "phayndr-appearance", .parameter_type = "s", .state = "\"light\"", .change_state = change_appearance },
+    { .name = "phayndr-blur", .state = "false", .change_state = change_blur },
+    { .name = "phayndr-interface", .activate = action_interface },
 };
 
 void
-vinder_interface_setup (NautilusApplication *self)
+phayndr_interface_setup (NautilusApplication *self)
 {
     g_action_map_add_action_entries (G_ACTION_MAP (self),
                                      interface_entries, G_N_ELEMENTS (interface_entries),
@@ -744,9 +744,9 @@ vinder_interface_setup (NautilusApplication *self)
 
     InterfaceState *state = g_new0 (InterfaceState, 1);
 
-    state->top_bar_height = VINDER_DEFAULT_TOP_BAR_HEIGHT;
-    state->column_header_height = VINDER_DEFAULT_COLUMN_HEADER_HEIGHT;
-    g_object_set_data_full (G_OBJECT (self), "vinder-interface-state", state,
+    state->top_bar_height = PHAYNDR_DEFAULT_TOP_BAR_HEIGHT;
+    state->column_header_height = PHAYNDR_DEFAULT_COLUMN_HEADER_HEIGHT;
+    g_object_set_data_full (G_OBJECT (self), "phayndr-interface-state", state,
                             (GDestroyNotify) interface_state_free);
 
     GtkCssProvider *blur_provider = gtk_css_provider_new ();
@@ -779,12 +779,12 @@ vinder_interface_setup (NautilusApplication *self)
 }
 
 void
-vinder_interface_apply_window_appearance (GtkWindow *window)
+phayndr_interface_apply_window_appearance (GtkWindow *window)
 {
     g_autofree char *appearance = g_settings_get_string (nautilus_preferences, "vinder-appearance");
 
     if (g_str_equal (appearance, "dark-and-light"))
     {
-        gtk_widget_add_css_class (GTK_WIDGET (window), "vinder-dark-and-light");
+        gtk_widget_add_css_class (GTK_WIDGET (window), "phayndr-dark-and-light");
     }
 }

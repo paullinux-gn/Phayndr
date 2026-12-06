@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@appid@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>@app-name@</name>
+  <summary>Browse and manage files in two panes</summary>
+  <description>
+    <p>Phayndr is a GNOME file manager based on Nautilus. Browse two folders side by side, keep independent tabs in each pane, or switch to a single pane when you need more room.</p>
+    <p>Choose an icon grid, a list, or an expandable folder list. Organize shortcuts in a dedicated sidebar and customize the interface with light, dark, mixed, and system appearance options.</p>
+  </description>
+  <developer id="io.github.paullinux_gn">
+    <name>Paul Beyens</name>
+  </developer>
+  <url type="homepage">https://github.com/paullinux-gn/Phayndr</url>
+  <url type="bugtracker">https://github.com/paullinux-gn/Phayndr/issues</url>
+  <url type="vcs-browser">https://github.com/paullinux-gn/Phayndr</url>
+  <launchable type="desktop-id">@appid@.desktop</launchable>
+  <releases>
+    <release version="1.0" type="snapshot"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+</component>

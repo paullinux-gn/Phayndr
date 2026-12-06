@@ -3,7 +3,7 @@
 #include <gio/gio.h>
 #include <glib/gstdio.h>
 
-#include "vinder-thumbnail-scheduler.h"
+#include "phayndr-thumbnail-scheduler.h"
 
 #define IDLE_MS 300
 #define ATTRIBUTES "standard::name,standard::type"
@@ -55,7 +55,7 @@ item_func (GFile              *file,
 static char *
 make_dir_with_files (guint n_files)
 {
-    char *dir = g_dir_make_tmp ("vinder-scheduler-XXXXXX", NULL);
+    char *dir = g_dir_make_tmp ("phayndr-scheduler-XXXXXX", NULL);
 
     g_assert_nonnull (dir);
     for (guint i = 0; i < n_files; i++)
@@ -173,14 +173,14 @@ static void
 test_scans_folder_once_idle (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     gint64 start = g_get_monotonic_time ();
 
     fixture_set_up (&fixture, 3, 0);
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
 
     g_assert_true (run_until (seen_at_least, &fixture, 3, 3000));
     /* It waited for the user to be idle first. */
@@ -190,7 +190,7 @@ test_scans_folder_once_idle (void)
     g_assert_cmpuint (fixture.seen->len, ==, 3);
     g_assert_true (each_seen_once (&fixture));
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -199,22 +199,22 @@ static void
 test_paused_then_resumed (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
 
     fixture_set_up (&fixture, 3, 0);
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_paused (scheduler, TRUE);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_paused (scheduler, TRUE);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
 
     run_for (500);
     g_assert_cmpuint (fixture.seen->len, ==, 0);
 
-    vinder_thumbnail_scheduler_set_paused (scheduler, FALSE);
+    phayndr_thumbnail_scheduler_set_paused (scheduler, FALSE);
     g_assert_true (run_until (seen_at_least, &fixture, 3, 3000));
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -222,7 +222,7 @@ test_paused_then_resumed (void)
 static gboolean
 poke (gpointer user_data)
 {
-    vinder_thumbnail_scheduler_notify_activity (user_data);
+    phayndr_thumbnail_scheduler_notify_activity (user_data);
     return G_SOURCE_CONTINUE;
 }
 
@@ -230,15 +230,15 @@ static void
 test_waits_for_user_to_be_idle (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     guint poke_id;
 
     fixture_set_up (&fixture, 3, 0);
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
     poke_id = g_timeout_add (10, poke, scheduler);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
 
     /* The user keeps being active: nothing happens. */
     run_for (600);
@@ -248,7 +248,7 @@ test_waits_for_user_to_be_idle (void)
     g_source_remove (poke_id);
     g_assert_true (run_until (seen_at_least, &fixture, 3, 3000));
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -257,7 +257,7 @@ static void
 test_activity_pauses_running_scan (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     guint seen_during_activity;
     guint poke_id;
@@ -265,8 +265,8 @@ test_activity_pauses_running_scan (void)
     fixture_set_up (&fixture, 60, 0);
     fixture.slow = TRUE;
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
 
     g_assert_true (run_until (seen_at_least, &fixture, 5, 3000));
 
@@ -282,7 +282,7 @@ test_activity_pauses_running_scan (void)
     g_assert_cmpuint (fixture.seen->len, ==, 60);
     g_assert_true (each_seen_once (&fixture));
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -291,24 +291,24 @@ static void
 test_removing_the_folder_aborts_the_scan (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     guint seen_at_removal;
 
     fixture_set_up (&fixture, 100, 0);
     fixture.slow = TRUE;
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
 
     g_assert_true (run_until (seen_at_least, &fixture, 5, 3000));
-    vinder_thumbnail_scheduler_set_folders (scheduler, NULL);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, NULL);
     seen_at_removal = fixture.seen->len;
 
     run_for (400);
     g_assert_cmpuint (fixture.seen->len, <=, seen_at_removal + 1);
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -317,7 +317,7 @@ static void
 test_folder_added_later (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *only_a[] = { NULL, NULL };
     const char *both[] = { NULL, NULL, NULL };
 
@@ -325,12 +325,12 @@ test_folder_added_later (void)
     only_a[0] = fixture.dir_a;
     both[0] = fixture.dir_a;
     both[1] = fixture.dir_b;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
 
-    vinder_thumbnail_scheduler_set_folders (scheduler, only_a);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, only_a);
     g_assert_true (run_until (seen_at_least, &fixture, 2, 3000));
 
-    vinder_thumbnail_scheduler_set_folders (scheduler, both);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, both);
     g_assert_true (run_until (seen_at_least, &fixture, 5, 3000));
 
     /* The first folder was not walked again. */
@@ -338,7 +338,7 @@ test_folder_added_later (void)
     g_assert_cmpuint (fixture.seen->len, ==, 5);
     g_assert_true (each_seen_once (&fixture));
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -347,7 +347,7 @@ static void
 test_new_file_is_picked_up (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     g_autoptr (GFile) folder = NULL;
     g_autoptr (GFileMonitor) probe = NULL;
@@ -364,8 +364,8 @@ test_new_file_is_picked_up (void)
     }
 
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
     g_assert_true (run_until (seen_at_least, &fixture, 2, 3000));
 
     new_file = g_build_filename (fixture.dir_a, "new.txt", NULL);
@@ -374,7 +374,7 @@ test_new_file_is_picked_up (void)
     g_assert_true (run_until (seen_at_least, &fixture, 3, 5000));
     g_assert_cmpstr (g_ptr_array_index (fixture.seen, 2), ==, new_file);
 
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
     fixture_tear_down (&fixture);
 }
@@ -388,13 +388,13 @@ weak_cleared (Fixture *fixture,
 
 static void
 check_scheduler_is_freed (Fixture                  *fixture,
-                          VinderThumbnailScheduler *scheduler)
+                          PhayndrThumbnailScheduler *scheduler)
 {
     gpointer weak = scheduler;
     char *saved = fixture->dir_b;
 
     g_object_add_weak_pointer (G_OBJECT (scheduler), &weak);
-    vinder_thumbnail_scheduler_stop (scheduler);
+    phayndr_thumbnail_scheduler_stop (scheduler);
     g_object_unref (scheduler);
 
     fixture->dir_b = (char *) &weak;
@@ -406,15 +406,15 @@ static void
 test_stop_releases_a_running_scheduler (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     guint seen_at_stop;
 
     fixture_set_up (&fixture, 100, 0);
     fixture.slow = TRUE;
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
     g_assert_true (run_until (seen_at_least, &fixture, 5, 3000));
 
     seen_at_stop = fixture.seen->len;
@@ -429,19 +429,19 @@ static void
 test_stop_releases_a_suspended_scheduler (void)
 {
     Fixture fixture = { 0 };
-    VinderThumbnailScheduler *scheduler;
+    PhayndrThumbnailScheduler *scheduler;
     const char *folders[] = { NULL, NULL };
     guint seen_when_paused;
 
     fixture_set_up (&fixture, 100, 0);
     fixture.slow = TRUE;
     folders[0] = fixture.dir_a;
-    scheduler = vinder_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
-    vinder_thumbnail_scheduler_set_folders (scheduler, folders);
+    scheduler = phayndr_thumbnail_scheduler_new (ATTRIBUTES, IDLE_MS, item_func, &fixture);
+    phayndr_thumbnail_scheduler_set_folders (scheduler, folders);
     g_assert_true (run_until (seen_at_least, &fixture, 5, 3000));
 
     /* Pause in the middle of a folder: the pass is suspended, not finished. */
-    vinder_thumbnail_scheduler_set_paused (scheduler, TRUE);
+    phayndr_thumbnail_scheduler_set_paused (scheduler, TRUE);
     run_for (200);
     seen_when_paused = fixture.seen->len;
     run_for (200);
@@ -458,23 +458,23 @@ main (int   argc,
 {
     g_test_init (&argc, &argv, NULL);
 
-    g_test_add_func ("/vinder-thumbnail-scheduler/scans-folder-once-idle",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/scans-folder-once-idle",
                      test_scans_folder_once_idle);
-    g_test_add_func ("/vinder-thumbnail-scheduler/paused-then-resumed",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/paused-then-resumed",
                      test_paused_then_resumed);
-    g_test_add_func ("/vinder-thumbnail-scheduler/waits-for-user-to-be-idle",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/waits-for-user-to-be-idle",
                      test_waits_for_user_to_be_idle);
-    g_test_add_func ("/vinder-thumbnail-scheduler/activity-pauses-running-scan",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/activity-pauses-running-scan",
                      test_activity_pauses_running_scan);
-    g_test_add_func ("/vinder-thumbnail-scheduler/removing-folder-aborts-scan",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/removing-folder-aborts-scan",
                      test_removing_the_folder_aborts_the_scan);
-    g_test_add_func ("/vinder-thumbnail-scheduler/folder-added-later",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/folder-added-later",
                      test_folder_added_later);
-    g_test_add_func ("/vinder-thumbnail-scheduler/new-file-is-picked-up",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/new-file-is-picked-up",
                      test_new_file_is_picked_up);
-    g_test_add_func ("/vinder-thumbnail-scheduler/stop-releases-running-scheduler",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/stop-releases-running-scheduler",
                      test_stop_releases_a_running_scheduler);
-    g_test_add_func ("/vinder-thumbnail-scheduler/stop-releases-suspended-scheduler",
+    g_test_add_func ("/phayndr-thumbnail-scheduler/stop-releases-suspended-scheduler",
                      test_stop_releases_a_suspended_scheduler);
 
     return g_test_run ();

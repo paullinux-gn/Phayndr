@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "vinder-settings-migration.h"
+#include "phayndr-settings-migration.h"
 
-#define LEGACY_SCHEMA_PREFIX "io.github.paullinux_gn.Vinder.Legacy."
+#define LEGACY_SCHEMA_PREFIX "io.github.paullinux_gn.Phayndr.Legacy."
 #define LEGACY_PATH_PREFIX "/org/gnome/nautilus/"
 #define MIGRATED_KEY "legacy-settings-migrated"
 
@@ -53,7 +53,7 @@ migrate_group (GSettingsSchemaSource *source,
 }
 
 void
-vinder_settings_migrate_legacy (GSettings *preferences,
+phayndr_settings_migrate_legacy (GSettings *preferences,
                                 GSettings *compression,
                                 GSettings *icon_view,
                                 GSettings *list_view,

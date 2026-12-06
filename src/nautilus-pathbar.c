@@ -318,7 +318,7 @@ nautilus_path_bar_init (NautilusPathBar *self)
     g_signal_connect (controller, "scroll", G_CALLBACK (on_scroll), self->scrolled);
 
     self->buttons_box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_widget_add_css_class (self->buttons_box, "vinder-path-segments");
+    gtk_widget_add_css_class (self->buttons_box, "phayndr-path-segments");
     gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (self->scrolled), self->buttons_box);
 
     self->current_view_menu_button = gtk_menu_button_new ();
@@ -359,7 +359,7 @@ nautilus_path_bar_init (NautilusPathBar *self)
 
     gtk_widget_add_css_class (GTK_WIDGET (self), "linked");
     gtk_widget_add_css_class (GTK_WIDGET (self), "nautilus-pathbar");
-    gtk_widget_add_css_class (GTK_WIDGET (self), "vinder-segmented-pathbar");
+    gtk_widget_add_css_class (GTK_WIDGET (self), "phayndr-segmented-pathbar");
 
     /* Action group */
     self->action_group = G_ACTION_GROUP (g_simple_action_group_new ());

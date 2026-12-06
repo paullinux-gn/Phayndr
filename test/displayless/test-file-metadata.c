@@ -37,23 +37,23 @@ test_file_metadata_str_set (void)
 static void
 test_folder_view_modes (void)
 {
-    g_autoptr (NautilusFile) pictures = nautilus_file_get_by_uri ("file:///tmp/vinder-test-pictures");
-    g_autoptr (NautilusFile) documents = nautilus_file_get_by_uri ("file:///tmp/vinder-test-documents");
+    g_autoptr (NautilusFile) pictures = nautilus_file_get_by_uri ("file:///tmp/phayndr-test-pictures");
+    g_autoptr (NautilusFile) documents = nautilus_file_get_by_uri ("file:///tmp/phayndr-test-documents");
 
     /* Existing metadata must work before a folder is changed in this session. */
-    nautilus_file_set_metadata (pictures, NAUTILUS_METADATA_KEY_VINDER_VIEW_MODE,
+    nautilus_file_set_metadata (pictures, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE,
                                 NAUTILUS_METADATA_STRING, "grid");
-    g_assert_cmpstr (vinder_folder_get_view_mode (pictures), ==, "grid");
+    g_assert_cmpstr (phayndr_folder_get_view_mode (pictures), ==, "grid");
 
-    vinder_folder_set_view_mode (documents, "tree");
-    vinder_folder_set_view_mode (pictures, "list");
-    g_assert_cmpstr (vinder_folder_get_view_mode (pictures), ==, "list");
-    g_assert_cmpstr (vinder_folder_get_view_mode (documents), ==, "tree");
+    phayndr_folder_set_view_mode (documents, "tree");
+    phayndr_folder_set_view_mode (pictures, "list");
+    g_assert_cmpstr (phayndr_folder_get_view_mode (pictures), ==, "list");
+    g_assert_cmpstr (phayndr_folder_get_view_mode (documents), ==, "tree");
 
-    vinder_folder_set_view_mode (pictures, "grid");
-    g_assert_cmpstr (nautilus_file_get_metadata (pictures, NAUTILUS_METADATA_KEY_VINDER_VIEW_MODE),
+    phayndr_folder_set_view_mode (pictures, "grid");
+    g_assert_cmpstr (nautilus_file_get_metadata (pictures, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE),
                      ==, "grid");
-    g_assert_cmpstr (vinder_folder_get_view_mode (documents), ==, "tree");
+    g_assert_cmpstr (phayndr_folder_get_view_mode (documents), ==, "tree");
 }
 
 int

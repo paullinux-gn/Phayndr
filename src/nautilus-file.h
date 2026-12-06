@@ -38,8 +38,8 @@ typedef struct NautilusFile NautilusFile;
 
 typedef enum {
 	/* These may be set as default-sort-order. When touching this, make sure to
-	 * keep the values in sync with the "io.github.paullinux_gn.Vinder.SortOrder" enum in the
-	 * `data/io.github.paullinux_gn.Vinder.gschema.xml` schemas file.
+	 * keep the values in sync with the "io.github.paullinux_gn.Phayndr.SortOrder" enum in the
+	 * `data/io.github.paullinux_gn.Phayndr.gschema.xml` schemas file.
 	 */
 	NAUTILUS_FILE_SORT_BY_DISPLAY_NAME = 0,
 	NAUTILUS_FILE_SORT_BY_SIZE = 1,
@@ -50,7 +50,7 @@ typedef enum {
 	NAUTILUS_FILE_SORT_BY_STARRED = 6,
 
 	/* The following are specific to special locations and as such are not to be
-	 * included in the "io.github.paullinux_gn.Vinder.SortOrder" enum.
+	 * included in the "io.github.paullinux_gn.Phayndr.SortOrder" enum.
 	 */
 	NAUTILUS_FILE_SORT_BY_TRASHED_TIME,
 	NAUTILUS_FILE_SORT_BY_SEARCH_RELEVANCE,

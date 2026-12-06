@@ -9,7 +9,7 @@
 #include <config.h>
 
 #include "nautilus-global-preferences.h"
-#include "vinder-settings-migration.h"
+#include "phayndr-settings-migration.h"
 
 #define G_SETTINGS_ENABLE_BACKEND
 #include <gio/gsettingsbackend.h>
@@ -40,8 +40,8 @@ static gboolean mouse_extra_buttons = TRUE;
 static guint mouse_forward_button = 9;
 static guint mouse_back_button = 8;
 
-#if VINDER_SPLIT_PROFILE
-static GSettingsBackend *vinder_split_settings_backend;
+#if PHAYNDR_PROFILE
+static GSettingsBackend *phayndr_settings_backend;
 
 static gboolean
 migrate_split_position_setting (const char *filename)
@@ -87,7 +87,7 @@ migrate_split_position_setting (const char *filename)
 
     if (!g_key_file_save_to_file (key_file, filename, &error))
     {
-        g_warning ("Could not migrate Vinder-split divider setting in '%s': %s",
+        g_warning ("Could not migrate Phayndr divider setting in '%s': %s",
                    filename, error->message);
         return FALSE;
     }
@@ -96,49 +96,50 @@ migrate_split_position_setting (const char *filename)
 }
 
 static GSettings *
-new_vinder_settings (const char *schema_id)
+new_phayndr_settings (const char *schema_id)
 {
     GSettingsSchemaSource *source = g_settings_schema_source_get_default ();
     g_autoptr (GSettingsSchema) schema = g_settings_schema_source_lookup (source, schema_id, TRUE);
 
     if (schema == NULL)
     {
-        g_error ("Required Vinder settings schema '%s' is unavailable", schema_id);
+        g_error ("Required Phayndr settings schema '%s' is unavailable", schema_id);
     }
 
-    if (vinder_split_settings_backend == NULL)
+    if (phayndr_settings_backend == NULL)
     {
+        /* Preserve the native split build’s settings file across the rename. */
         g_autofree char *directory = g_build_filename (g_get_user_config_dir (),
                                                         "vinder-split", NULL);
         g_autofree char *filename = g_build_filename (directory, "settings.ini", NULL);
 
         if (g_mkdir_with_parents (directory, 0700) != 0)
         {
-            g_warning ("Could not create Vinder-split settings directory '%s'; using in-memory settings",
+            g_warning ("Could not create Phayndr settings directory '%s'; using in-memory settings",
                        directory);
-            vinder_split_settings_backend = g_memory_settings_backend_new ();
+            phayndr_settings_backend = g_memory_settings_backend_new ();
         }
         else
         {
             if (migrate_split_position_setting (filename))
             {
-                vinder_split_settings_backend = g_keyfile_settings_backend_new (filename,
+                phayndr_settings_backend = g_keyfile_settings_backend_new (filename,
                                                                                  "/io/github/paullinux_gn/Vinder/",
                                                                                  "vinder-split");
             }
             else
             {
                 g_warning ("Using in-memory settings because the old divider value could not be migrated");
-                vinder_split_settings_backend = g_memory_settings_backend_new ();
+                phayndr_settings_backend = g_memory_settings_backend_new ();
             }
         }
     }
 
-    return g_settings_new_full (schema, vinder_split_settings_backend, NULL);
+    return g_settings_new_full (schema, phayndr_settings_backend, NULL);
 }
 #else
 static GSettings *
-new_vinder_settings (const char *schema_id)
+new_phayndr_settings (const char *schema_id)
 {
     return g_settings_new (schema_id);
 }
@@ -194,14 +195,14 @@ nautilus_global_preferences_init (void)
 
     initialized = TRUE;
 
-    nautilus_preferences = new_vinder_settings ("io.github.paullinux_gn.Vinder.preferences");
-    nautilus_compression_preferences = new_vinder_settings ("io.github.paullinux_gn.Vinder.compression");
-    nautilus_window_state = new_vinder_settings ("io.github.paullinux_gn.Vinder.window-state");
-    nautilus_icon_view_preferences = new_vinder_settings ("io.github.paullinux_gn.Vinder.icon-view");
-    nautilus_list_view_preferences = new_vinder_settings ("io.github.paullinux_gn.Vinder.list-view");
-    /* Vinder keeps its own settings; copy the old shared ones over, once. */
-#if !VINDER_SPLIT_PROFILE
-    vinder_settings_migrate_legacy (nautilus_preferences,
+    nautilus_preferences = new_phayndr_settings ("io.github.paullinux_gn.Phayndr.preferences");
+    nautilus_compression_preferences = new_phayndr_settings ("io.github.paullinux_gn.Phayndr.compression");
+    nautilus_window_state = new_phayndr_settings ("io.github.paullinux_gn.Phayndr.window-state");
+    nautilus_icon_view_preferences = new_phayndr_settings ("io.github.paullinux_gn.Phayndr.icon-view");
+    nautilus_list_view_preferences = new_phayndr_settings ("io.github.paullinux_gn.Phayndr.list-view");
+    /* Phayndr keeps its own settings; copy the old shared ones over, once. */
+#if !PHAYNDR_PROFILE
+    phayndr_settings_migrate_legacy (nautilus_preferences,
                                     nautilus_compression_preferences,
                                     nautilus_icon_view_preferences,
                                     nautilus_list_view_preferences,

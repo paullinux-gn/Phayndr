@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
 
-#include "vinder-blur-css.h"
+#include "phayndr-blur-css.h"
 
 #include <math.h>
 
@@ -18,7 +18,7 @@
 #define MIN_TOP_BAR_HEIGHT 32
 
 char *
-vinder_blur_css_build (double   opacity,
+phayndr_blur_css_build (double   opacity,
                        double   strength,
                        gboolean blur_menus,
                        int      top_bar_height,
@@ -31,9 +31,9 @@ vinder_blur_css_build (double   opacity,
     if (blur_menus)
     {
         menu_css = g_strdup_printf (
-            "  .vinder-window popover > contents,"
-            "  .vinder-window .floating-bar,"
-            "  .vinder-window popover > arrow {"
+            "  .phayndr-window popover > contents,"
+            "  .phayndr-window .floating-bar,"
+            "  .phayndr-window popover > arrow {"
             "    backdrop-filter: blur(%dpx);"
             "    background-color: color-mix(in srgb, var(--popover-bg-color) %d%%, transparent);"
             "  }", (int) strength, (int) opacity);
@@ -41,60 +41,60 @@ vinder_blur_css_build (double   opacity,
 
     return g_strdup_printf (
         "@media (prefers-contrast: no-preference) {"
-        "  window.view.vinder-window { background-color: transparent; }"
-        "  .vinder-content { background-color: var(--view-bg-color); }"
-        "  .vinder-content.scroll-animation {"
-        "    --vinder-header-tint: color-mix(in srgb, var(--headerbar-bg-color) %d%%, transparent);"
+        "  window.view.phayndr-window { background-color: transparent; }"
+        "  .phayndr-content { background-color: var(--view-bg-color); }"
+        "  .phayndr-content.scroll-animation {"
+        "    --phayndr-header-tint: color-mix(in srgb, var(--headerbar-bg-color) %d%%, transparent);"
         "  }"
-        "  .vinder-content.scroll-animation > .top-bar,"
-        "  .vinder-content.scroll-animation > .top-bar:backdrop,"
-        "  .vinder-content.scroll-animation .nautilus-list-view columnview > header {"
+        "  .phayndr-content.scroll-animation > .top-bar,"
+        "  .phayndr-content.scroll-animation > .top-bar:backdrop,"
+        "  .phayndr-content.scroll-animation .nautilus-list-view columnview > header {"
         "    backdrop-filter: blur(%dpx);"
-        "    background: var(--vinder-header-tint);"
+        "    background: var(--phayndr-header-tint);"
         "    box-shadow: none;"
         "  }"
-        "  .vinder-content.scroll-animation > .top-bar headerbar {"
+        "  .phayndr-content.scroll-animation > .top-bar headerbar {"
         "    background: transparent;"
         "  }"
-        "  .vinder-content.scroll-animation .nautilus-grid-view gridview { padding-top: %dpx; }"
-        "  .vinder-content.scroll-animation .nautilus-list-view columnview > listview {"
+        "  .phayndr-content.scroll-animation .nautilus-grid-view gridview { padding-top: %dpx; }"
+        "  .phayndr-content.scroll-animation .nautilus-list-view columnview > listview {"
         "    margin-top: -%dpx;"
         "    padding-top: calc(%dpx + %dpx);"
         "  }"
-        "  .vinder-content.scroll-animation .nautilus-grid-view scrolledwindow > undershoot.top,"
-        "  .vinder-content.scroll-animation .nautilus-list-view scrolledwindow > undershoot.top {"
+        "  .phayndr-content.scroll-animation .nautilus-grid-view scrolledwindow > undershoot.top,"
+        "  .phayndr-content.scroll-animation .nautilus-list-view scrolledwindow > undershoot.top {"
         "    min-height: %dpx;"
         "    background: linear-gradient(to bottom,"
         "      transparent %dpx,"
-        "      var(--vinder-header-tint) %dpx,"
-        "      color-mix(in srgb, var(--vinder-header-tint) 55%%, transparent) %dpx,"
+        "      var(--phayndr-header-tint) %dpx,"
+        "      color-mix(in srgb, var(--phayndr-header-tint) 55%%, transparent) %dpx,"
         "      transparent);"
         "  }"
-        "  .vinder-split-view > .sidebar-pane,"
-        "  .vinder-content-surround,"
-        "  .vinder-split-view > .overlay-pane {"
+        "  .phayndr-split-view > .sidebar-pane,"
+        "  .phayndr-content-surround,"
+        "  .phayndr-split-view > .overlay-pane {"
         "    backdrop-filter: blur(%dpx);"
         "    background-color: color-mix(in srgb, var(--sidebar-bg-color) %d%%, transparent);"
         "  }"
-        "  .vinder-split-view > .sidebar-pane:backdrop,"
-        "  .vinder-content-surround:backdrop {"
+        "  .phayndr-split-view > .sidebar-pane:backdrop,"
+        "  .phayndr-content-surround:backdrop {"
         "    background-color: color-mix(in srgb, var(--sidebar-backdrop-color) %d%%, transparent);"
         "  }"
         "  dialog-host > dialog sheet,"
-        "  window.background:not(.vinder-window) {"
-        "    --vinder-popup-bg: var(--window-bg-color);"
+        "  window.background:not(.phayndr-window) {"
+        "    --phayndr-popup-bg: var(--window-bg-color);"
         "    backdrop-filter: blur(%dpx);"
-        "    background-color: color-mix(in srgb, var(--vinder-popup-bg) %d%%, transparent);"
+        "    background-color: color-mix(in srgb, var(--phayndr-popup-bg) %d%%, transparent);"
         "  }"
         "  dialog-host > dialog.alert sheet,"
-        "  window.background.alert:not(.vinder-window),"
-        "  window.background.messagedialog:not(.vinder-window) {"
-        "    --vinder-popup-bg: var(--dialog-bg-color);"
+        "  window.background.alert:not(.phayndr-window),"
+        "  window.background.messagedialog:not(.phayndr-window) {"
+        "    --phayndr-popup-bg: var(--dialog-bg-color);"
         "  }"
         "  %s"
         "}",
-        MIN ((int) opacity, VINDER_HEADER_MAX_OPACITY),
-        MIN ((int) strength, VINDER_HEADER_MAX_BLUR),
+        MIN ((int) opacity, PHAYNDR_HEADER_MAX_OPACITY),
+        MIN ((int) strength, PHAYNDR_HEADER_MAX_BLUR),
         top,
         list_offset,
         list_offset, LIST_ROW_GAP,
@@ -106,8 +106,8 @@ vinder_blur_css_build (double   opacity,
         menu_css != NULL ? menu_css : "");
 }
 
-/* "glass" is what Vinder has always used when blur is switched on. */
-static const VinderBlurPreset presets[] =
+/* "glass" is what Phayndr has always used when blur is switched on. */
+static const PhayndrBlurPreset presets[] =
 {
     { "off", FALSE, 0, 0 },
     { "subtle", TRUE, 92, 12 },
@@ -116,19 +116,19 @@ static const VinderBlurPreset presets[] =
 };
 
 guint
-vinder_blur_preset_count (void)
+phayndr_blur_preset_count (void)
 {
     return G_N_ELEMENTS (presets);
 }
 
-const VinderBlurPreset *
-vinder_blur_preset_get (guint index)
+const PhayndrBlurPreset *
+phayndr_blur_preset_get (guint index)
 {
     return index < G_N_ELEMENTS (presets) ? &presets[index] : NULL;
 }
 
-const VinderBlurPreset *
-vinder_blur_preset_find (const char *name)
+const PhayndrBlurPreset *
+phayndr_blur_preset_find (const char *name)
 {
     for (guint i = 0; name != NULL && i < G_N_ELEMENTS (presets); i++)
     {
@@ -142,7 +142,7 @@ vinder_blur_preset_find (const char *name)
 }
 
 const char *
-vinder_blur_preset_match (gboolean blur,
+phayndr_blur_preset_match (gboolean blur,
                           double   opacity,
                           double   strength)
 {

@@ -173,20 +173,15 @@ if get_option('profile') == 'Devel'
   app_id_suffix = '.Devel'
 endif
 
-if profile == 'Vinder'
-  application_id = 'io.github.paullinux_gn.Vinder'
-  application_name = 'Vinder'
-elif profile == 'VinderSplit'
-  application_id = 'io.github.paullinux_gn.VinderSplit'
-  application_name = 'Vinder-split'
+if profile == 'Phayndr'
+  application_id = 'io.github.paullinux_gn.Phayndr'
+  application_name = 'Phayndr'
 else
   application_id = 'org.gnome.Nautilus' + app_id_suffix
   application_name = profile == '' ? 'Files' : 'GNOME nautilus'
 endif
 
-if profile == 'Vinder'
-  version_string = '1.8.1'
-elif profile == 'VinderSplit'
+if profile == 'Phayndr'
   version_string = '1.0'
 elif profile == ''
   # Example: 40.0
@@ -196,15 +191,18 @@ else
   version_string = '@0@-@VCS_TAG@'.format(meson.project_version())
 endif
 
+application_executable = profile == 'Phayndr' ? 'phayndr' : 'nautilus'
+
 conf.set_quoted('APPLICATION_ID', application_id)
 conf.set_quoted('GETTEXT_PACKAGE', 'nautilus')
 conf.set_quoted('LOCALEDIR', join_paths(prefix, localedir))
 conf.set_quoted('NAUTILUS_DATADIR', join_paths(prefix, datadir, 'nautilus'))
 conf.set_quoted('NAUTILUS_EXTENSIONDIR', join_paths(prefix, extensiondir))
 conf.set_quoted('APPLICATION_NAME', application_name)
-conf.set_quoted('PACKAGE_VERSION', profile == 'Vinder' or profile == 'VinderSplit' ? version_string : meson.project_version())
+conf.set_quoted('APPLICATION_EXECUTABLE', application_executable)
+conf.set_quoted('PACKAGE_VERSION', profile == 'Phayndr' ? version_string : meson.project_version())
 conf.set_quoted('PROFILE', profile)
-conf.set('VINDER_SPLIT_PROFILE', profile == 'VinderSplit' ? 1 : 0)
+conf.set('PHAYNDR_PROFILE', profile == 'Phayndr' ? 1 : 0)
 conf.set_quoted('VERSION', version_string)
 
 conf.set('HAVE_SELINUX', selinux.found())
