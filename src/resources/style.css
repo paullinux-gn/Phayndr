@@ -23,6 +23,11 @@ window.devel.phayndr-window toolbarview > .top-bar {
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
 }
 
+/* Join the tab strip and file pane dividers across the toolbar edge. */
+.phayndr-content.split-panes > .top-bar .collapse-spacing {
+  padding-bottom: 0;
+}
+
 .phayndr-pane-split > separator {
   min-width: 1px;
   min-height: 1px;
@@ -33,10 +38,6 @@ window.devel.phayndr-window toolbarview > .top-bar {
   background-color: color-mix(in srgb, currentColor 16%, transparent);
 }
 
-.phayndr-pane-split .active-pane {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
-}
-
 .phayndr-tab {
   border-radius: 999px;
   margin: 2px 1px;
@@ -44,6 +45,10 @@ window.devel.phayndr-window toolbarview > .top-bar {
 
 .phayndr-tab.selected {
   background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.phayndr-content.split-panes .active-pane .phayndr-tab.selected {
+  background-color: color-mix(in srgb, @accent_bg_color 17%, transparent);
 }
 
 .phayndr-tab > button.flat {

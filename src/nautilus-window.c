@@ -184,6 +184,12 @@ static void
 update_shared_tab_widgets (NautilusWindow *window)
 {
     AdwTabView *view = get_active_tab_view (window);
+    gboolean secondary = view == window->secondary_tab_view;
+
+    gtk_widget_remove_css_class (secondary ? window->main_tab_bar : window->secondary_tab_bar,
+                                 "active-pane");
+    gtk_widget_add_css_class (secondary ? window->secondary_tab_bar : window->main_tab_bar,
+                              "active-pane");
 
     adw_tab_button_set_view (window->tab_button, view);
     adw_tab_overview_set_view (window->tab_overview, view);
@@ -202,16 +208,6 @@ set_active_pane (NautilusWindow *window,
     }
 
     window->secondary_is_active = secondary;
-    if (secondary)
-    {
-        gtk_widget_remove_css_class (window->main_pane, "active-pane");
-        gtk_widget_add_css_class (window->secondary_pane, "active-pane");
-    }
-    else
-    {
-        gtk_widget_remove_css_class (window->secondary_pane, "active-pane");
-        gtk_widget_add_css_class (window->main_pane, "active-pane");
-    }
     update_shared_tab_widgets (window);
     view = get_active_tab_view (window);
     page = adw_tab_view_get_selected_page (view);
@@ -860,6 +856,18 @@ pane_focus_entered_cb (GtkEventControllerFocus *controller,
 }
 
 static void
+pane_tab_bar_pressed_cb (GtkGestureClick *gesture,
+                         int              n_press,
+                         double           x,
+                         double           y,
+                         NautilusWindow  *window)
+{
+    GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
+
+    set_active_pane (window, widget == GTK_WIDGET (window->secondary_tab_bar));
+}
+
+static void
 pane_position_changed_cb (GtkPaned       *paned,
                           GParamSpec     *pspec,
                           NautilusWindow *window)
@@ -1044,6 +1052,15 @@ toggle_split_view_internal (GSimpleAction *action,
         {
             gtk_widget_grab_focus (GTK_WIDGET (window->active_slot));
         }
+    }
+
+    if (enabled)
+    {
+        gtk_widget_add_css_class (GTK_WIDGET (window->files_toolbar_view), "split-panes");
+    }
+    else
+    {
+        gtk_widget_remove_css_class (GTK_WIDGET (window->files_toolbar_view), "split-panes");
     }
 
     update_tab_strip (window, window->tab_view, window->main_tab_strip);
@@ -2263,16 +2280,6 @@ set_active_slot (NautilusWindow     *window,
         if (window->secondary_is_active != secondary)
         {
             window->secondary_is_active = secondary;
-            if (secondary)
-            {
-                gtk_widget_remove_css_class (window->main_pane, "active-pane");
-                gtk_widget_add_css_class (window->secondary_pane, "active-pane");
-            }
-            else
-            {
-                gtk_widget_remove_css_class (window->secondary_pane, "active-pane");
-                gtk_widget_add_css_class (window->main_pane, "active-pane");
-            }
             update_shared_tab_widgets (window);
         }
     }
@@ -2508,7 +2515,6 @@ nautilus_window_init (NautilusWindow *window)
     gtk_widget_set_visible (window->secondary_pane, FALSE);
     gtk_widget_set_visible (GTK_WIDGET (window->secondary_tab_bar), FALSE);
     gtk_widget_set_visible (window->secondary_tab_bar_container, FALSE);
-    gtk_widget_add_css_class (window->main_pane, "active-pane");
 
     g_object_bind_property (window->paned, "position",
                             window->tab_bars_paned, "position",
@@ -2531,6 +2537,14 @@ nautilus_window_init (NautilusWindow *window)
 
     controller = gtk_event_controller_focus_new ();
     g_signal_connect (controller, "enter", G_CALLBACK (pane_focus_entered_cb), window);
+    gtk_widget_add_controller (GTK_WIDGET (window->secondary_tab_bar), controller);
+
+    controller = GTK_EVENT_CONTROLLER (gtk_gesture_click_new ());
+    g_signal_connect (controller, "pressed", G_CALLBACK (pane_tab_bar_pressed_cb), window);
+    gtk_widget_add_controller (GTK_WIDGET (window->main_tab_bar), controller);
+
+    controller = GTK_EVENT_CONTROLLER (gtk_gesture_click_new ());
+    g_signal_connect (controller, "pressed", G_CALLBACK (pane_tab_bar_pressed_cb), window);
     gtk_widget_add_controller (GTK_WIDGET (window->secondary_tab_bar), controller);
 
     g_signal_connect_object (nautilus_preferences, "changed::vinder-blur",
