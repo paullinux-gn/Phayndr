@@ -173,10 +173,34 @@ open_context_menu_on_press (NautilusListBase *self,
                             gdouble           x,
                             gdouble           y)
 {
-    /* Anticipate selection, if necessary. */
+    NautilusViewModel *model = nautilus_list_base_get_model (self);
+    GtkSelectionModel *selection_model = GTK_SELECTION_MODEL (model);
+    g_autoptr (GHashTable) previous_selection = NULL;
+
+    if (!nautilus_view_model_get_single_selection (model) &&
+        !gtk_selection_model_is_selected (selection_model, nautilus_view_cell_get_position (cell)))
+    {
+        g_autoptr (GtkBitset) selected = gtk_selection_model_get_selection (selection_model);
+        GtkBitsetIter iter;
+        guint position;
+
+        if (gtk_bitset_iter_init_first (&iter, selected, &position))
+        {
+            previous_selection = g_hash_table_new_full (g_direct_hash, g_direct_equal,
+                                                         g_object_unref, NULL);
+            do
+            {
+                g_hash_table_add (previous_selection, get_view_item (G_LIST_MODEL (model), position));
+            }
+            while (gtk_bitset_iter_next (&iter, &position));
+        }
+    }
+
+    /* Keep the usual single-item target for the other menu commands. */
     select_single_item_if_not_selected (self, cell);
 
-    g_signal_emit (self, signals[POPUP_SELECTION_CONTEXT_MENU], 0, x, y, GTK_WIDGET (cell));
+    g_signal_emit (self, signals[POPUP_SELECTION_CONTEXT_MENU], 0, x, y,
+                   GTK_WIDGET (cell), previous_selection);
 }
 
 static void
@@ -1306,9 +1330,9 @@ nautilus_list_base_class_init (NautilusListBaseClass *klass)
                                                           0,
                                                           NULL, NULL,
                                                           NULL,
-                                                          G_TYPE_NONE, 3,
+                                                          G_TYPE_NONE, 4,
                                                           G_TYPE_DOUBLE, G_TYPE_DOUBLE,
-                                                          GTK_TYPE_WIDGET);
+                                                          GTK_TYPE_WIDGET, G_TYPE_HASH_TABLE);
 }
 
 static void

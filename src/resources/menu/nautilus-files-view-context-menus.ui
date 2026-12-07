@@ -55,6 +55,18 @@
     </section>
   </menu>
   <menu id="selection-menu">
+    <section>
+      <item>
+        <attribute name="label" translatable="yes">_Add to Selection</attribute>
+        <attribute name="action">selection-menu.add-to-selection</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+      <item>
+        <attribute name="label" translatable="yes">_Remove from Selection</attribute>
+        <attribute name="action">selection-menu.deselect</attribute>
+        <attribute name="hidden-when">action-disabled</attribute>
+      </item>
+    </section>
     <section id="new-folder-with-selection-section"/>
     <section id="open-with-application-section">
       <item>

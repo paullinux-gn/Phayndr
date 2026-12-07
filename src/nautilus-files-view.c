@@ -63,6 +63,7 @@
 #include "nautilus-trash-monitor.h"
 #include "nautilus-ui-utilities.h"
 #include "nautilus-vfs-directory.h"
+#include "nautilus-view-cell.h"
 #include "nautilus-view-info.h"
 #include "nautilus-view-item.h"
 #include "nautilus-view-model.h"
@@ -303,7 +304,9 @@ static char *   nautilus_files_view_get_uri (NautilusFilesView *view);
 static gboolean nautilus_files_view_should_show_file (NautilusFilesView *view,
                                                       NautilusFile      *file);
 static void nautilus_files_view_pop_up_selection_context_menu (NautilusFilesView *view,
-                                                               graphene_point_t  *point);
+                                                               graphene_point_t  *point,
+                                                               NautilusViewItem  *target_item,
+                                                               GHashTable        *previous_selection);
 static void nautilus_files_view_pop_up_background_context_menu (NautilusFilesView *view,
                                                                 graphene_point_t  *point);
 
@@ -1759,7 +1762,7 @@ action_popup_menu (GSimpleAction *action,
         return;
     }
 
-    nautilus_files_view_pop_up_selection_context_menu (view, NULL);
+    nautilus_files_view_pop_up_selection_context_menu (view, NULL, NULL, NULL);
 }
 
 static void
@@ -3247,6 +3250,7 @@ on_popup_selection_context_menu (NautilusListBase *list_base,
                                  double            x,
                                  double            y,
                                  GtkWidget        *target,
+                                 GHashTable       *previous_selection,
                                  gpointer          user_data)
 {
     NautilusFilesView *self = NAUTILUS_FILES_VIEW (user_data);
@@ -3259,7 +3263,9 @@ on_popup_selection_context_menu (NautilusListBase *list_base,
         g_return_if_reached ();
     }
 
-    nautilus_files_view_pop_up_selection_context_menu (self, &view_point);
+    nautilus_files_view_pop_up_selection_context_menu (self, &view_point,
+                                                      nautilus_view_cell_get_item (NAUTILUS_VIEW_CELL (target)),
+                                                      previous_selection);
 }
 
 static void
@@ -8026,8 +8032,86 @@ nautilus_files_view_update_toolbar_menus (NautilusFilesView *self)
 }
 
 static void
+action_deselect_context_item (GSimpleAction *action,
+                              GVariant      *parameter,
+                              gpointer       user_data)
+{
+    NautilusFilesView *self = user_data;
+    NautilusViewItem *target_item = g_object_get_data (G_OBJECT (action), "target-item");
+    GtkSelectionModel *model = GTK_SELECTION_MODEL (self->model);
+    g_autoptr (GtkBitset) selection = gtk_selection_model_get_selection (model);
+    GtkBitsetIter iter;
+    guint position;
+
+    for (gtk_bitset_iter_init_first (&iter, selection, &position);
+         gtk_bitset_iter_is_valid (&iter);
+         gtk_bitset_iter_next (&iter, &position))
+    {
+        g_autoptr (NautilusViewItem) item = get_view_item (G_LIST_MODEL (model), position);
+
+        if (item == target_item)
+        {
+            gtk_selection_model_unselect_item (model, position);
+            return;
+        }
+    }
+}
+
+static void
+action_add_context_item_to_selection (GSimpleAction *action,
+                                      GVariant      *parameter,
+                                      gpointer       user_data)
+{
+    NautilusFilesView *self = user_data;
+    GHashTable *previous_selection = g_object_get_data (G_OBJECT (action), "previous-selection");
+    NautilusViewItem *target_item = g_object_get_data (G_OBJECT (action), "target-item");
+    GListModel *model = G_LIST_MODEL (self->model);
+    g_autoptr (GtkBitset) selection = gtk_bitset_new_empty ();
+    gboolean found_target = FALSE;
+
+    if (previous_selection == NULL)
+    {
+        return;
+    }
+
+    for (guint position = 0, n_items = g_list_model_get_n_items (model); position < n_items; position++)
+    {
+        g_autoptr (NautilusViewItem) item = get_view_item (model, position);
+
+        if (item == target_item || g_hash_table_contains (previous_selection, item))
+        {
+            gtk_bitset_add (selection, position);
+            found_target |= item == target_item;
+        }
+    }
+
+    if (found_target)
+    {
+        gtk_selection_model_set_selection (GTK_SELECTION_MODEL (model), selection, selection);
+    }
+}
+
+static gboolean
+clear_previous_context_selection (gpointer user_data)
+{
+    g_object_set_data (G_OBJECT (user_data), "previous-selection", NULL);
+    return G_SOURCE_REMOVE;
+}
+
+static void
+on_selection_popover_closed (GtkPopover    *popover,
+                             GSimpleAction *action)
+{
+    /* GTK can close the popover just before activating the menu action. */
+    g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, clear_previous_context_selection,
+                     g_object_ref (action), g_object_unref);
+}
+
+static void
 nautilus_files_view_pop_up_selection_context_menu (NautilusFilesView *self,
-                                                   graphene_point_t  *point)
+                                                   graphene_point_t  *point,
+                                                   NautilusViewItem  *target_item,
+                                                   GHashTable        *previous_selection)
 {
     g_assert (NAUTILUS_IS_FILES_VIEW (self));
 
@@ -8041,6 +8125,38 @@ nautilus_files_view_pop_up_selection_context_menu (NautilusFilesView *self,
      * closed because it wouldn't activate the actions then. */
     g_clear_pointer (&self->selection_menu, gtk_widget_unparent);
     self->selection_menu = gtk_popover_menu_new_from_model (NULL);
+
+    g_autoptr (GSimpleActionGroup) actions = g_simple_action_group_new ();
+    g_autoptr (GSimpleAction) deselect = g_simple_action_new ("deselect", NULL);
+
+    g_autoptr (GSimpleAction) add_to_selection = g_simple_action_new ("add-to-selection", NULL);
+    gboolean can_add = target_item != NULL && previous_selection != NULL;
+
+    g_simple_action_set_enabled (add_to_selection, can_add);
+    if (can_add)
+    {
+        g_object_set_data_full (G_OBJECT (add_to_selection), "previous-selection",
+                                g_hash_table_ref (previous_selection), (GDestroyNotify) g_hash_table_unref);
+        g_object_set_data_full (G_OBJECT (add_to_selection), "target-item",
+                                g_object_ref (target_item), g_object_unref);
+        g_signal_connect_object (add_to_selection, "activate",
+                                 G_CALLBACK (action_add_context_item_to_selection), self, 0);
+        g_signal_connect_object (self->selection_menu, "closed",
+                                 G_CALLBACK (on_selection_popover_closed), add_to_selection, 0);
+    }
+    g_action_map_add_action (G_ACTION_MAP (actions), G_ACTION (add_to_selection));
+
+    g_simple_action_set_enabled (deselect, target_item != NULL && !can_add);
+    if (target_item != NULL)
+    {
+        g_object_set_data_full (G_OBJECT (deselect), "target-item",
+                                g_object_ref (target_item), g_object_unref);
+        g_signal_connect_object (deselect, "activate",
+                                 G_CALLBACK (action_deselect_context_item), self, 0);
+    }
+    g_action_map_add_action (G_ACTION_MAP (actions), G_ACTION (deselect));
+    gtk_widget_insert_action_group (self->selection_menu, "selection-menu",
+                                    G_ACTION_GROUP (actions));
 
     /* There's something related to NautilusFilesView that isn't grabbing the
      * focus back when the popover is closed. Let's force it as a workaround. */

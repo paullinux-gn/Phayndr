@@ -426,6 +426,18 @@ window.devel.phayndr-window toolbarview > .top-bar {
   border-radius: 9px;
 }
 
+.phayndr-content .nautilus-list-view columnview > listview > row:selected:not(:drop(active)),
+.phayndr-content .nautilus-grid-view gridview > child:selected:not(:drop(active)),
+.phayndr-content .nautilus-network-view listview > row:selected:not(:drop(active)) {
+  background-color: color-mix(in srgb, @accent_bg_color 17%, transparent);
+}
+
+.phayndr-content .nautilus-list-view columnview > listview > row:selected:hover:not(:drop(active)),
+.phayndr-content .nautilus-grid-view gridview > child:selected:hover:not(:drop(active)),
+.phayndr-content .nautilus-network-view listview > row:selected:hover:not(:drop(active)) {
+  background-color: color-mix(in srgb, @accent_bg_color 22%, transparent);
+}
+
 .phayndr-content.zebra-rows .nautilus-list-view columnview > listview > row:nth-child(even):not(:selected):not(:hover):not(:drop(active)) {
   background-color: color-mix(in srgb, var(--view-fg-color) var(--phayndr-zebra-strength, 4%), transparent);
 }
