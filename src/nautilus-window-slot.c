@@ -918,6 +918,12 @@ update_back_forward_actions (NautilusWindowSlot *self)
     g_simple_action_set_enabled (G_SIMPLE_ACTION (action), enabled);
 }
 
+GActionGroup *
+nautilus_window_slot_get_action_group (NautilusWindowSlot *self)
+{
+    return self->slot_action_group;
+}
+
 static void
 action_open_location (GSimpleAction *action,
                       GVariant      *state,

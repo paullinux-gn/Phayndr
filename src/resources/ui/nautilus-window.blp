@@ -242,9 +242,16 @@ template $NautilusWindow: Adw.ApplicationWindow {
                   start-child: Box main_tab_bar_container {
                     orientation: horizontal;
                     hexpand: true;
+                    width-request: 220;
+
+                    $NautilusHistoryControls main_pane_history {
+                      visible: bind main_tab_bar.visible;
+                      sensitive: false;
+                      margin-start: 8;
+                      styles ["phayndr-pane-history"]
+                    }
 
                     Gtk.ScrolledWindow main_tab_bar {
-                      width-request: 220;
                       height-request: 34;
                       hexpand: true;
                       hscrollbar-policy: automatic;
@@ -260,9 +267,16 @@ template $NautilusWindow: Adw.ApplicationWindow {
                   end-child: Box secondary_tab_bar_container {
                     orientation: horizontal;
                     hexpand: true;
+                    width-request: 220;
+
+                    $NautilusHistoryControls secondary_pane_history {
+                      visible: bind secondary_tab_bar.visible;
+                      sensitive: false;
+                      margin-start: 8;
+                      styles ["phayndr-pane-history"]
+                    }
 
                     Gtk.ScrolledWindow secondary_tab_bar {
-                      width-request: 220;
                       height-request: 34;
                       hexpand: true;
                       visible: false;

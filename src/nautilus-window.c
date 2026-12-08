@@ -36,6 +36,7 @@
 #include "nautilus-file-undo-operations.h"
 #include "nautilus-files-view.h"
 #include "nautilus-global-preferences.h"
+#include "nautilus-history-controls.h"
 #include "nautilus-network-address-bar.h"
 #include "nautilus-module.h"
 #include "nautilus-progress-indicator.h"
@@ -101,7 +102,10 @@ struct _NautilusWindow
     AdwTabView *secondary_tab_view;
     GtkWidget *main_tab_bar;
     GtkWidget *secondary_tab_bar;
+    GtkWidget *main_tab_bar_container;
     GtkWidget *secondary_tab_bar_container;
+    GtkWidget *main_pane_history;
+    GtkWidget *secondary_pane_history;
     GtkBox *main_tab_strip;
     GtkBox *secondary_tab_strip;
     GtkPaned *tab_bars_paned;
@@ -186,9 +190,9 @@ update_shared_tab_widgets (NautilusWindow *window)
     AdwTabView *view = get_active_tab_view (window);
     gboolean secondary = view == window->secondary_tab_view;
 
-    gtk_widget_remove_css_class (secondary ? window->main_tab_bar : window->secondary_tab_bar,
+    gtk_widget_remove_css_class (secondary ? window->main_tab_bar_container : window->secondary_tab_bar_container,
                                  "active-pane");
-    gtk_widget_add_css_class (secondary ? window->secondary_tab_bar : window->main_tab_bar,
+    gtk_widget_add_css_class (secondary ? window->secondary_tab_bar_container : window->main_tab_bar_container,
                               "active-pane");
 
     adw_tab_button_set_view (window->tab_button, view);
@@ -759,9 +763,7 @@ update_tab_strip (NautilusWindow *window,
         gtk_widget_add_css_class (toggle, "flat");
         gtk_widget_add_css_class (toggle, "phayndr-tab-toggle");
         gtk_widget_add_css_class (close_button, "flat");
-        gtk_widget_set_size_request (chip, 128, -1);
-        gtk_widget_set_size_request (toggle, 100, -1);
-        gtk_widget_set_size_request (close_button, 24, -1);
+        gtk_widget_set_valign (chip, GTK_ALIGN_CENTER);
         gtk_widget_set_hexpand (chip, FALSE);
         gtk_widget_set_hexpand (toggle, FALSE);
         gtk_widget_set_hexpand (close_button, FALSE);
@@ -771,8 +773,6 @@ update_tab_strip (NautilusWindow *window,
         gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_END);
         gtk_label_set_xalign (GTK_LABEL (label), 0.0);
         gtk_label_set_max_width_chars (GTK_LABEL (label), 18);
-        gtk_widget_set_margin_start (label, 9);
-        gtk_widget_set_margin_end (label, 9);
         gtk_button_set_child (GTK_BUTTON (toggle), label);
         gtk_popover_set_has_arrow (GTK_POPOVER (popover), FALSE);
         gtk_widget_set_parent (popover, chip);
@@ -821,22 +821,20 @@ tab_view_notify_selected_page_cb (AdwTabView     *tab_view,
                                   NautilusWindow *window)
 {
     AdwTabPage *page = adw_tab_view_get_selected_page (tab_view);
-    NautilusWindowSlot *slot;
+    gboolean secondary = tab_view == window->secondary_tab_view;
+    GtkWidget *slot = page != NULL ? adw_tab_page_get_child (page) : NULL;
 
+    g_object_set (secondary ? window->secondary_pane_history : window->main_pane_history,
+                  "window-slot", slot, NULL);
     update_tab_strip_selection (window, tab_view,
-                                tab_view == window->secondary_tab_view
-                                ? window->secondary_tab_strip : window->main_tab_strip);
+                                secondary ? window->secondary_tab_strip : window->main_tab_strip);
 
-    if (tab_view != get_active_tab_view (window) || page == NULL)
+    if (tab_view != get_active_tab_view (window) || slot == NULL)
     {
         return;
     }
 
-    slot = NAUTILUS_WINDOW_SLOT (adw_tab_page_get_child (page));
-
-    g_return_if_fail (slot != NULL);
-
-    set_active_slot (window, slot);
+    set_active_slot (window, NAUTILUS_WINDOW_SLOT (slot));
 }
 
 static void
@@ -845,7 +843,7 @@ pane_focus_entered_cb (GtkEventControllerFocus *controller,
 {
     GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (controller));
 
-    if (widget == window->secondary_pane || widget == GTK_WIDGET (window->secondary_tab_bar))
+    if (widget == window->secondary_pane || widget == window->secondary_tab_bar_container)
     {
         set_active_pane (window, TRUE);
     }
@@ -864,7 +862,7 @@ pane_tab_bar_pressed_cb (GtkGestureClick *gesture,
 {
     GtkWidget *widget = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
 
-    set_active_pane (window, widget == GTK_WIDGET (window->secondary_tab_bar));
+    set_active_pane (window, widget == window->secondary_tab_bar_container);
 }
 
 static void
@@ -2408,18 +2406,21 @@ nautilus_window_close_request (GtkWindow *window)
 }
 
 void
-nautilus_window_back_or_forward_in_new_tab (NautilusWindow *window,
-                                            int             distance)
+nautilus_window_back_or_forward_in_new_tab (NautilusWindow     *window,
+                                            NautilusWindowSlot *slot,
+                                            int                 distance)
 {
     NautilusNavigationState *state;
+    AdwTabView *view;
 
     g_return_if_fail (NAUTILUS_IS_WINDOW (window));
-    if (window->active_slot == NULL)
+    view = slot != NULL ? get_tab_view_for_slot (window, slot) : NULL;
+    if (view == NULL)
     {
         return;
     }
 
-    state = nautilus_window_slot_get_navigation_state (window->active_slot);
+    state = nautilus_window_slot_get_navigation_state (slot);
     if (state == NULL)
     {
         return;
@@ -2452,7 +2453,7 @@ nautilus_window_back_or_forward_in_new_tab (NautilusWindow *window,
         g_warn_if_reached ();
     }
 
-    NautilusWindowSlot *new_slot = nautilus_window_create_and_init_slot (window);
+    NautilusWindowSlot *new_slot = nautilus_window_create_and_init_slot_in_view (window, view);
 
     nautilus_window_slot_restore_navigation_state (new_slot, state);
 
@@ -2500,6 +2501,7 @@ nautilus_window_init (NautilusWindow *window)
 
     g_type_ensure (NAUTILUS_TYPE_NETWORK_ADDRESS_BAR);
     g_type_ensure (NAUTILUS_TYPE_TOOLBAR);
+    g_type_ensure (NAUTILUS_TYPE_HISTORY_CONTROLS);
     g_type_ensure (NAUTILUS_TYPE_PLACES_SIDEBAR);
     g_type_ensure (NAUTILUS_TYPE_PROGRESS_INDICATOR);
     g_type_ensure (NAUTILUS_TYPE_SHORTCUT_MANAGER);
@@ -2515,6 +2517,7 @@ nautilus_window_init (NautilusWindow *window)
     gtk_widget_set_visible (window->secondary_pane, FALSE);
     gtk_widget_set_visible (GTK_WIDGET (window->secondary_tab_bar), FALSE);
     gtk_widget_set_visible (window->secondary_tab_bar_container, FALSE);
+    update_shared_tab_widgets (window);
 
     g_object_bind_property (window->paned, "position",
                             window->tab_bars_paned, "position",
@@ -2533,19 +2536,19 @@ nautilus_window_init (NautilusWindow *window)
 
     controller = gtk_event_controller_focus_new ();
     g_signal_connect (controller, "enter", G_CALLBACK (pane_focus_entered_cb), window);
-    gtk_widget_add_controller (GTK_WIDGET (window->main_tab_bar), controller);
+    gtk_widget_add_controller (window->main_tab_bar_container, controller);
 
     controller = gtk_event_controller_focus_new ();
     g_signal_connect (controller, "enter", G_CALLBACK (pane_focus_entered_cb), window);
-    gtk_widget_add_controller (GTK_WIDGET (window->secondary_tab_bar), controller);
+    gtk_widget_add_controller (window->secondary_tab_bar_container, controller);
 
     controller = GTK_EVENT_CONTROLLER (gtk_gesture_click_new ());
     g_signal_connect (controller, "pressed", G_CALLBACK (pane_tab_bar_pressed_cb), window);
-    gtk_widget_add_controller (GTK_WIDGET (window->main_tab_bar), controller);
+    gtk_widget_add_controller (window->main_tab_bar_container, controller);
 
     controller = GTK_EVENT_CONTROLLER (gtk_gesture_click_new ());
     g_signal_connect (controller, "pressed", G_CALLBACK (pane_tab_bar_pressed_cb), window);
-    gtk_widget_add_controller (GTK_WIDGET (window->secondary_tab_bar), controller);
+    gtk_widget_add_controller (window->secondary_tab_bar_container, controller);
 
     g_signal_connect_object (nautilus_preferences, "changed::vinder-blur",
                              G_CALLBACK (update_files_header_blur), window, G_CONNECT_SWAPPED);
@@ -2694,7 +2697,10 @@ nautilus_window_class_init (NautilusWindowClass *class)
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, secondary_tab_view);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, main_tab_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, secondary_tab_bar);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, main_tab_bar_container);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, secondary_tab_bar_container);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, main_pane_history);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, secondary_pane_history);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, main_tab_strip);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, secondary_tab_strip);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, tab_bars_paned);

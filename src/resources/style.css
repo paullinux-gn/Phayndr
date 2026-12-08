@@ -39,22 +39,62 @@ window.devel.phayndr-window toolbarview > .top-bar {
 }
 
 .phayndr-tab {
-  border-radius: 999px;
+  border-radius: 5px;
   margin: 2px 1px;
+}
+
+.phayndr-content {
+  --phayndr-pane-accent-fg: oklab(from var(--accent-color) calc(l - 0.07) a b);
+  --phayndr-selection-fg: oklab(from var(--phayndr-pane-accent-fg) calc(l - 0.06) a b);
+}
+
+.phayndr-dark-and-light .phayndr-content {
+  --phayndr-pane-accent-fg: oklab(from var(--accent-bg-color) calc(min(l, 0.5) - 0.07) a b);
+}
+
+.phayndr-content .active-pane .phayndr-tab.selected .phayndr-tab-toggle label,
+.phayndr-content .active-pane .phayndr-tab.selected > button.image-button {
+  color: var(--phayndr-selection-fg);
+}
+
+.phayndr-content .active-pane .phayndr-pane-history button {
+  color: var(--phayndr-pane-accent-fg);
+}
+
+.phayndr-pane-history button {
+  min-width: 20px;
+  min-height: 19px;
+  padding: 0;
+  border-radius: 5px;
+  background-color: transparent;
+}
+
+.phayndr-pane-history button:hover,
+.phayndr-pane-history button:active {
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+
+.phayndr-pane-history button image {
+  -gtk-icon-size: 12px;
 }
 
 .phayndr-tab.selected {
   background-color: color-mix(in srgb, currentColor 9%, transparent);
 }
 
-.phayndr-content.split-panes .active-pane .phayndr-tab.selected {
+.phayndr-content .active-pane .phayndr-tab.selected {
   background-color: color-mix(in srgb, @accent_bg_color 17%, transparent);
 }
 
 .phayndr-tab > button.flat {
-  min-height: 24px;
-  padding: 0 6px;
-  border-radius: 999px;
+  min-width: 0;
+  min-height: 19px;
+  padding: 0 8px;
+  border-radius: inherit;
+}
+
+.phayndr-tab > button.phayndr-tab-toggle:checked:not(:hover):not(:active) {
+  background-color: transparent;
 }
 
 .phayndr-tab button.phayndr-tab-toggle label {
@@ -62,8 +102,18 @@ window.devel.phayndr-window toolbarview > .top-bar {
   font-size: 0.85em;
 }
 
+.phayndr-tab > button.flat.image-button {
+  padding: 0 4px;
+  opacity: 0;
+}
+
+.phayndr-tab:hover > button.flat.image-button,
+.phayndr-tab > button.flat.image-button:focus-visible {
+  opacity: 1;
+}
+
 .phayndr-tab > button.flat image {
-  opacity: 0.75;
+  -gtk-icon-size: 12px;
 }
 
 /* Mixed appearance uses Adwaita dark, with a light palette on the file side. */
@@ -435,6 +485,12 @@ window.devel.phayndr-window toolbarview > .top-bar {
 .phayndr-content .nautilus-grid-view gridview > child:selected:not(:drop(active)),
 .phayndr-content .nautilus-network-view listview > row:selected:not(:drop(active)) {
   background-color: color-mix(in srgb, @accent_bg_color 17%, transparent);
+}
+
+.phayndr-content .nautilus-list-view columnview > listview > row:selected:not(:drop(active)) > cell label,
+.phayndr-content .nautilus-grid-view gridview > child:selected:not(:drop(active)) label,
+.phayndr-content .nautilus-network-view listview > row:selected:not(:drop(active)) label {
+  color: var(--phayndr-selection-fg);
 }
 
 .phayndr-content .nautilus-list-view columnview > listview > row:selected:hover:not(:drop(active)),

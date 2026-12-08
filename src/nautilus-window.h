@@ -64,7 +64,8 @@ void nautilus_window_show_operation_notification (NautilusWindow *window,
 void nautilus_window_search (NautilusWindow *window,
                              NautilusQuery  *query);
 
-void nautilus_window_back_or_forward_in_new_tab (NautilusWindow *window,
-                                                 int             distance);
+void nautilus_window_back_or_forward_in_new_tab (NautilusWindow     *window,
+                                                 NautilusWindowSlot *slot,
+                                                 int                 distance);
 
 G_END_DECLS

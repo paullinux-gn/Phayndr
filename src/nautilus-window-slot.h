@@ -40,6 +40,7 @@ GFile * nautilus_window_slot_get_location		   (NautilusWindowSlot *slot);
 
 GList * nautilus_window_slot_get_back_history              (NautilusWindowSlot *slot);
 GList * nautilus_window_slot_get_forward_history           (NautilusWindowSlot *slot);
+GActionGroup *nautilus_window_slot_get_action_group        (NautilusWindowSlot *slot);
 
 gboolean nautilus_window_slot_get_allow_stop               (NautilusWindowSlot *slot);
 void     nautilus_window_slot_stop_loading                 (NautilusWindowSlot *slot);

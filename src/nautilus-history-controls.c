@@ -54,7 +54,7 @@ fill_menu (NautilusHistoryControls *self,
         name = nautilus_bookmark_get_name (NAUTILUS_BOOKMARK (list->data));
         item = g_menu_item_new (name, NULL);
         g_menu_item_set_action_and_target (item,
-                                           back ? "slot.back-n" : "slot.forward-n",
+                                           back ? "history.back-n" : "history.forward-n",
                                            "i", index);
         g_menu_append_item (menu, item);
 
@@ -128,7 +128,8 @@ navigation_button_press_cb (GtkGestureClick *gesture,
         int direction = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (widget),
                                                             "nav-direction"));
 
-        nautilus_window_back_or_forward_in_new_tab (NAUTILUS_WINDOW (window), direction);
+        nautilus_window_back_or_forward_in_new_tab (NAUTILUS_WINDOW (window),
+                                                   self->window_slot, direction);
     }
     else if (button == GDK_BUTTON_SECONDARY)
     {
@@ -227,6 +228,11 @@ nautilus_history_controls_set_window_slot (NautilusHistoryControls *self,
     }
 
     g_set_weak_pointer (&self->window_slot, window_slot);
+    GActionGroup *actions = window_slot != NULL ? nautilus_window_slot_get_action_group (window_slot) : NULL;
+    gtk_widget_insert_action_group (self->back_button, "history", actions);
+    gtk_widget_insert_action_group (self->forward_button, "history", actions);
+    gtk_widget_insert_action_group (self->back_menu, "history", actions);
+    gtk_widget_insert_action_group (self->forward_menu, "history", actions);
     gtk_widget_set_sensitive (GTK_WIDGET (self), window_slot != NULL);
 
     g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_WINDOW_SLOT]);
