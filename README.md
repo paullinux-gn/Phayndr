@@ -65,11 +65,9 @@ The [Vinder Split 1.0 release](https://github.com/paullinux-gn/Phayndr/releases/
 
 ## Screenshots
 
-These screenshots were taken before the rename and show the inherited appearance options.
-
-| Dark and Light with expandable folders | Dark with icon view | Light with Interface settings |
+| Dark and Light split view | Interface settings in Dark mode | Light split view |
 | --- | --- | --- |
-| ![Dark sidebar and light expandable folder list](docs/screenshots/phayndr-dark-and-light.png) | ![Dark file area with image thumbnails](docs/screenshots/phayndr-dark.png) | ![Interface settings in light appearance](docs/screenshots/phayndr-interface.png) |
+| ![Dark sidebar, light file panes, and the View Options menu](docs/screenshots/phayndr-dark-and-light.png) | ![Appearance and blur settings in the Interface dialog](docs/screenshots/phayndr-interface.png) | ![Light sidebar, split file panes, and the main menu](docs/screenshots/phayndr-light.png) |
 
 ## Support and licensing
 
