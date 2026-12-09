@@ -2493,6 +2493,21 @@ on_click_gesture_pressed (GtkGestureClick *gesture,
 }
 
 static void
+update_sidebar_title_color (AdwStyleManager *style_manager,
+                            GParamSpec      *pspec,
+                            AdwWindowTitle  *title)
+{
+    if (adw_style_manager_get_dark (style_manager))
+    {
+        gtk_widget_add_css_class (GTK_WIDGET (title), "dark");
+    }
+    else
+    {
+        gtk_widget_remove_css_class (GTK_WIDGET (title), "dark");
+    }
+}
+
+static void
 nautilus_window_init (NautilusWindow *window)
 {
     GtkWindowGroup *window_group;
@@ -2508,6 +2523,11 @@ nautilus_window_init (NautilusWindow *window)
     gtk_widget_init_template (GTK_WIDGET (window));
 
     adw_window_title_set_title (window->window_title, APPLICATION_NAME);
+
+    AdwStyleManager *style_manager = adw_style_manager_get_default ();
+    g_signal_connect_object (style_manager, "notify::dark",
+                             G_CALLBACK (update_sidebar_title_color), window->window_title, 0);
+    update_sidebar_title_color (style_manager, NULL, window->window_title);
 
     window->split_enabled = FALSE;
     window->secondary_is_active = FALSE;

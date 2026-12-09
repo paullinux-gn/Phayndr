@@ -177,7 +177,9 @@ template $NautilusWindow: Adw.ApplicationWindow {
                 icon-name: "nautilus-edit-find";
               }
 
-              title-widget: Adw.WindowTitle window_title {};
+              title-widget: Adw.WindowTitle window_title {
+                styles ["phayndr-sidebar-title"]
+              };
 
               [end]
               MenuButton {

@@ -47,7 +47,7 @@ The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
 ## Install or build a Flatpak
 
-Download the x86-64 Flatpak and its checksum from the [Phayndr 1.6 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.6).
+Download the x86-64 Flatpak and its checksum from the [Phayndr 1.7 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.7).
 
 Install Flatpak Builder and configure Flathub, then run these commands from the repository root:
 
@@ -55,9 +55,9 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.6.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.7.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.6.flatpak
+flatpak install --user ./Phayndr-1.7.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

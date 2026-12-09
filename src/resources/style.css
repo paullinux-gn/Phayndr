@@ -8,6 +8,16 @@ window.devel.phayndr-window toolbarview > .top-bar {
   box-shadow: none;
 }
 
+.phayndr-sidebar-title .title {
+  font-size: 1.25em;
+  font-weight: bold;
+  color: #000;
+}
+
+.phayndr-sidebar-title.dark .title {
+  color: #fff;
+}
+
 /* Inset file surface, surrounded by the sidebar palette. */
 .phayndr-content-surround {
   background-color: var(--sidebar-bg-color);
