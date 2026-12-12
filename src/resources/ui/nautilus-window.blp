@@ -198,9 +198,48 @@ template $NautilusWindow: Adw.ApplicationWindow {
               $NautilusProgressIndicator progress_indicator {}
             }
 
-            content: $NautilusSidebar places_sidebar {
-              vexpand: true;
-              window-slot: bind template.active-slot;
+            content: Box {
+              orientation: vertical;
+
+              Box storage_card {
+                orientation: vertical;
+                spacing: 5;
+                margin-top: 6;
+                margin-bottom: 6;
+                margin-start: 10;
+                margin-end: 10;
+                visible: false;
+                styles ["phayndr-storage-card"]
+
+                Box {
+                  spacing: 6;
+
+                  Label {
+                    label: _("Storage");
+                    hexpand: true;
+                    xalign: 0;
+                    wrap: true;
+                    styles ["heading"]
+                  }
+
+                  Label storage_percent {
+                    styles ["caption", "heading"]
+                  }
+                }
+
+                ProgressBar storage_bar {}
+
+                Label storage_used {
+                  xalign: 0;
+                  wrap: true;
+                  styles ["caption"]
+                }
+              }
+
+              $NautilusSidebar places_sidebar {
+                vexpand: true;
+                window-slot: bind template.active-slot;
+              }
             };
           };
 

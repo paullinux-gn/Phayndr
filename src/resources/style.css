@@ -18,6 +18,15 @@ window.devel.phayndr-window toolbarview > .top-bar {
   color: #fff;
 }
 
+.phayndr-storage-card {
+  padding: 8px 10px;
+}
+
+.phayndr-storage-card progressbar trough,
+.phayndr-storage-card progressbar progress {
+  min-height: 4px;
+}
+
 /* Inset file surface, surrounded by the sidebar palette. */
 .phayndr-content-surround {
   background-color: var(--sidebar-bg-color);

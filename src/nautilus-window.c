@@ -129,6 +129,12 @@ struct _NautilusWindow
 
     /* Side Pane */
     NautilusSidebar *places_sidebar;
+    GtkWidget *storage_card;
+    GtkLabel *storage_percent;
+    GtkLabel *storage_used;
+    GtkProgressBar *storage_bar;
+    guint storage_refresh_id;
+    gboolean storage_query_pending;
 
     /* Notifications */
     AdwToastOverlay *toast_overlay;
@@ -2168,6 +2174,7 @@ nautilus_window_dispose (GObject *object)
     g_debug ("Destroying window");
     window->closing = TRUE;
     g_clear_handle_id (&window->collapse_source_id, g_source_remove);
+    g_clear_handle_id (&window->storage_refresh_id, g_source_remove);
 
     /* close all slots safely */
     slots_copy = g_list_copy (window->slots);
@@ -2508,6 +2515,81 @@ update_sidebar_title_color (AdwStyleManager *style_manager,
 }
 
 static void
+home_storage_ready (GObject      *source,
+                    GAsyncResult *result,
+                    gpointer      user_data)
+{
+    g_autoptr (NautilusWindow) window = user_data;
+    g_autoptr (GFileInfo) info = g_file_query_filesystem_info_finish (G_FILE (source), result, NULL);
+    window->storage_query_pending = FALSE;
+
+    if (window->closing)
+    {
+        return;
+    }
+
+    guint64 capacity = info ? g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_FILESYSTEM_SIZE) : 0;
+    if (capacity == 0 || !g_file_info_has_attribute (info, G_FILE_ATTRIBUTE_FILESYSTEM_FREE))
+    {
+        gtk_widget_set_visible (window->storage_card, FALSE);
+        return;
+    }
+
+    guint64 free_bytes = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_FILESYSTEM_FREE);
+    guint64 used_bytes = capacity - MIN (capacity, free_bytes);
+    if (g_file_info_has_attribute (info, G_FILE_ATTRIBUTE_FILESYSTEM_USED))
+    {
+        used_bytes = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_FILESYSTEM_USED);
+    }
+
+    double fraction = (double) MIN (capacity, used_bytes) / capacity;
+    g_autofree char *used = g_format_size_full (used_bytes, G_FORMAT_SIZE_IEC_UNITS);
+    g_autofree char *total = g_format_size_full (capacity, G_FORMAT_SIZE_IEC_UNITS);
+    /* Translators: The first value is the used space and the second is the total capacity. */
+    g_autofree char *usage = g_strdup_printf (_("%s of %s used"), used, total);
+    /* Translators: Percentage of the home volume used. */
+    g_autofree char *percent = g_strdup_printf (_("%.0f%%"), fraction * 100);
+
+    gtk_label_set_text (window->storage_used, usage);
+    gtk_label_set_text (window->storage_percent, percent);
+    gtk_progress_bar_set_fraction (window->storage_bar, fraction);
+    gtk_widget_set_visible (window->storage_card, TRUE);
+}
+
+static gboolean
+refresh_home_storage (gpointer user_data)
+{
+    NautilusWindow *window = user_data;
+
+    if (!window->closing && !window->storage_query_pending)
+    {
+        g_autoptr (GFile) home = g_file_new_for_path (g_get_home_dir ());
+        window->storage_query_pending = TRUE;
+        g_file_query_filesystem_info_async (home,
+                                            G_FILE_ATTRIBUTE_FILESYSTEM_SIZE ","
+                                            G_FILE_ATTRIBUTE_FILESYSTEM_FREE ","
+                                            G_FILE_ATTRIBUTE_FILESYSTEM_USED,
+                                            G_PRIORITY_DEFAULT, NULL, home_storage_ready,
+                                            g_object_ref (window));
+    }
+
+    return G_SOURCE_CONTINUE;
+}
+
+static void
+start_storage_refresh (NautilusWindow *window)
+{
+    refresh_home_storage (window);
+    window->storage_refresh_id = g_timeout_add_seconds (30, refresh_home_storage, window);
+}
+
+static void
+stop_storage_refresh (NautilusWindow *window)
+{
+    g_clear_handle_id (&window->storage_refresh_id, g_source_remove);
+}
+
+static void
 nautilus_window_init (NautilusWindow *window)
 {
     GtkWindowGroup *window_group;
@@ -2521,6 +2603,12 @@ nautilus_window_init (NautilusWindow *window)
     g_type_ensure (NAUTILUS_TYPE_PROGRESS_INDICATOR);
     g_type_ensure (NAUTILUS_TYPE_SHORTCUT_MANAGER);
     gtk_widget_init_template (GTK_WIDGET (window));
+
+    gtk_widget_set_tooltip_text (window->storage_card, _("Space on the home volume"));
+    g_signal_connect_swapped (window->places_sidebar, "map",
+                              G_CALLBACK (start_storage_refresh), window);
+    g_signal_connect_swapped (window->places_sidebar, "unmap",
+                              G_CALLBACK (stop_storage_refresh), window);
 
     adw_window_title_set_title (window->window_title, APPLICATION_NAME);
 
@@ -2711,6 +2799,10 @@ nautilus_window_class_init (NautilusWindowClass *class)
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, split_view);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, files_toolbar_view);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, places_sidebar);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, storage_card);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, storage_percent);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, storage_used);
+    gtk_widget_class_bind_template_child (wclass, NautilusWindow, storage_bar);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, toast_overlay);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, tab_overview);
     gtk_widget_class_bind_template_child (wclass, NautilusWindow, tab_view);
