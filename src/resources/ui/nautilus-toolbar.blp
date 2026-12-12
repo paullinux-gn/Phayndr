@@ -68,6 +68,14 @@ template $NautilusToolbar: Adw.Bin {
 
         Adw.Bin search_button_placeholder {}
       }
+
+      ToggleButton {
+        visible: bind template.show-global-search-button;
+        tooltip-text: _("Search Everywhere");
+        valign: center;
+        action-name: "slot.search-global";
+        icon-name: "nautilus-edit-find";
+      }
     }
 
     [start]

@@ -14,6 +14,7 @@ Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, k
 - Switch among an icon grid, a list, and a list with expandable folders. Each folder remembers its view mode. Use **View Options** to adjust sorting, zoom, columns, captions, and hidden files.
 - **Per-folder zoom** restores the last icon size when you return to a folder, including after a restart. Grid view has its own saved size, while list and expandable list share one. Folders without a saved size use the default. Press **Ctrl+0** to save the standard size for the current folder and view.
 - Navigate with the segmented folder path or press **Ctrl+L** to enter a location. Path segments also accept file drops, and long paths scroll horizontally.
+- Use **Search Current Folder** or **Search Everywhere** from the content pane’s headerbar. The two buttons sit next to each other.
 - The sidebar groups **Places**, **Shortcuts**, and **Network**. It provides access to Home, Recent, Starred, Trash, mounted volumes, and network locations. **Computer** opens the filesystem root and uses the host root when it is available to the Flatpak.
 - **Storage**, directly below the sidebar headerbar, shows how much of the home volume is used. Its horizontal bar and percentage refresh while the sidebar is visible.
 - Phayndr seeds its private shortcuts from GTK bookmarks on first use. Edits to those shortcuts are independent of GNOME Files.
@@ -48,7 +49,7 @@ The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
 ## Install or build a Flatpak
 
-Download the x86-64 Flatpak and its checksum from the [Phayndr 1.8 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.8).
+Download the x86-64 Flatpak and its checksum from the [Phayndr 1.9 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.9).
 
 Install Flatpak Builder and configure Flathub, then run these commands from the repository root:
 
@@ -56,9 +57,9 @@ Install Flatpak Builder and configure Flathub, then run these commands from the 
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.8-x86_64.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.9-x86_64.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.8-x86_64.flatpak
+flatpak install --user ./Phayndr-1.9-x86_64.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

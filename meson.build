@@ -182,7 +182,7 @@ else
 endif
 
 if profile == 'Phayndr'
-  version_string = '1.8'
+  version_string = '1.9'
 elif profile == ''
   # Example: 40.0
   version_string = meson.project_version()

@@ -17,6 +17,11 @@
   <url type="vcs-browser">https://github.com/paullinux-gn/Phayndr</url>
   <launchable type="desktop-id">@appid@.desktop</launchable>
   <releases>
+    <release version="1.9" date="2026-12-13">
+      <description>
+        <p>Search Everywhere now sits next to Search Current Folder in the content pane’s headerbar.</p>
+      </description>
+    </release>
     <release version="1.8" date="2026-12-12">
       <description>
         <p>The sidebar shows home-volume usage with a compact horizontal storage indicator.</p>

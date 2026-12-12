@@ -41,6 +41,7 @@ struct _NautilusToolbar
 
     GtkWidget *sidebar_button;
     gboolean show_new_folder_button;
+    gboolean show_global_search_button;
     gboolean show_sidebar_button;
     gboolean sidebar_button_active;
 
@@ -56,6 +57,7 @@ enum
     PROP_0,
     PROP_WINDOW_SLOT,
     PROP_SHOW_NEW_FOLDER_BUTTON,
+    PROP_SHOW_GLOBAL_SEARCH_BUTTON,
     PROP_SHOW_SIDEBAR_BUTTON,
     PROP_SIDEBAR_BUTTON_ACTIVE,
     PROP_SHOW_VIEW_CONTROLS,
@@ -380,6 +382,12 @@ nautilus_toolbar_get_property (GObject    *object,
         }
         break;
 
+        case PROP_SHOW_GLOBAL_SEARCH_BUTTON:
+        {
+            g_value_set_boolean (value, self->show_global_search_button);
+        }
+        break;
+
         case PROP_SHOW_SIDEBAR_BUTTON:
         {
             g_value_set_boolean (value, self->show_sidebar_button);
@@ -442,6 +450,12 @@ nautilus_toolbar_set_property (GObject      *object,
         case PROP_SHOW_NEW_FOLDER_BUTTON:
         {
             self->show_new_folder_button = g_value_get_boolean (value);
+        }
+        break;
+
+        case PROP_SHOW_GLOBAL_SEARCH_BUTTON:
+        {
+            self->show_global_search_button = g_value_get_boolean (value);
         }
         break;
 
@@ -530,6 +544,9 @@ nautilus_toolbar_class_init (NautilusToolbarClass *klass)
     properties[PROP_SHOW_NEW_FOLDER_BUTTON] =
         g_param_spec_boolean ("show-new-folder-button", NULL, NULL,
                               FALSE,
+                              G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+    properties[PROP_SHOW_GLOBAL_SEARCH_BUTTON] =
+        g_param_spec_boolean ("show-global-search-button", NULL, NULL, FALSE,
                               G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
     properties[PROP_SHOW_SIDEBAR_BUTTON] =
         g_param_spec_boolean ("show-sidebar-button", NULL, NULL, FALSE,
