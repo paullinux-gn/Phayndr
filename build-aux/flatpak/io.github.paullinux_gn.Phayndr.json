@@ -243,7 +243,7 @@
       ],
       "post-install": [
         "test -x /app/bin/phayndr-pdf",
-        "if test -f preview-worker/phayndr-office; then install -Dm755 preview-worker/phayndr-office /app/bin/phayndr-office && install -Dm644 -t /app/share/licenses/phayndr preview-worker/OpenDoc-LICENSE preview-worker/OpenDoc-NOTICE; fi"
+        "if test -f /run/build/nautilus/preview-worker/phayndr-office; then install -Dm755 /run/build/nautilus/preview-worker/phayndr-office /app/bin/phayndr-office && install -Dm644 -t /app/share/licenses/phayndr /run/build/nautilus/preview-worker/OpenDoc-LICENSE /run/build/nautilus/preview-worker/OpenDoc-NOTICE; fi"
       ]
     }
   ],
