@@ -71,12 +71,15 @@ test_folder_zoom_levels (void)
     g_autoptr (NautilusFile) documents = nautilus_file_get_by_uri ("file:///tmp/phayndr-zoom-documents");
     const char *grid_key = NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM;
     const char *list_key = NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM;
+    const char *column_key = NAUTILUS_METADATA_KEY_PHAYNDR_COLUMN_ZOOM;
 
     nautilus_file_set_metadata (pictures, grid_key, NAUTILUS_METADATA_STRING, "0");
     g_assert_cmpint (phayndr_folder_get_zoom_level (pictures, grid_key, 0, 4, 2), ==, 0);
 
     phayndr_folder_set_zoom_level (pictures, grid_key, 4);
     phayndr_folder_set_zoom_level (pictures, list_key, 0);
+    phayndr_folder_set_zoom_level (pictures, column_key, -1);
+    g_assert_cmpint (phayndr_folder_get_zoom_level (pictures, column_key, -1, 2, 1), ==, -1);
     g_assert_cmpint (phayndr_folder_get_zoom_level (pictures, grid_key, 0, 4, 2), ==, 4);
     g_assert_cmpint (phayndr_folder_get_zoom_level (pictures, list_key, 0, 2, 1), ==, 0);
     g_assert_cmpint (phayndr_folder_get_zoom_level (documents, grid_key, 0, 4, 2), ==, 2);

@@ -54,6 +54,7 @@ template $NautilusViewControls: Adw.Bin {
     spacing: 6;
 
     Adw.ToggleGroup view_toggle_group {
+      styles ["phayndr-view-modes"]
       valign: center;
       notify::active-name => $on_view_button_toggled();
 
@@ -83,7 +84,7 @@ template $NautilusViewControls: Adw.Bin {
 
       Adw.Toggle {
         name: "gallery";
-        icon-name: "image-x-generic-symbolic";
+        icon-name: "phayndr-gallery-symbolic";
         tooltip: _("Gallery View");
       }
     }

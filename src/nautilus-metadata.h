@@ -20,6 +20,7 @@
 
 #define NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE "vinder-view-mode"
 #define NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM "phayndr-grid-zoom"
+#define NAUTILUS_METADATA_KEY_PHAYNDR_COLUMN_ZOOM "phayndr-column-zoom"
 #define NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM "phayndr-list-zoom"
 
 #define NAUTILUS_METADATA_KEY_ICON_VIEW_SORT_BY          	"nautilus-icon-view-sort-by"

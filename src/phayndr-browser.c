@@ -463,7 +463,7 @@ phayndr_quick_look (GtkWidget *parent, GtkSelectionModel *model)
 }
 
 static void
-bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, gpointer data)
+bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, NautilusListBase *base)
 {
     GFileInfo *info = gtk_list_item_get_item (row);
     GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
@@ -471,13 +471,21 @@ bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, gpointer data)
     gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_MIDDLE);
     gtk_label_set_xalign (GTK_LABEL (name), 0);
     gtk_widget_set_hexpand (name, TRUE);
-    gtk_widget_set_size_request (box, -1, 36);
+    gtk_widget_set_margin_start (box, 6);
+    gtk_widget_set_margin_end (box, 6);
     GIcon *icon = g_file_info_get_icon (info);
     if (icon)
-        gtk_box_append (GTK_BOX (box), gtk_image_new_from_gicon (icon));
+    {
+        GtkWidget *image = gtk_image_new_from_gicon (icon);
+        gtk_widget_add_css_class (image, "phayndr-miller-icon");
+        gtk_widget_set_valign (image, GTK_ALIGN_CENTER);
+        g_object_bind_property (base, "icon-size", image, "pixel-size", G_BINDING_SYNC_CREATE);
+        gtk_box_append (GTK_BOX (box), image);
+    }
     gtk_box_append (GTK_BOX (box), name);
     if (g_file_info_get_file_type (info) == G_FILE_TYPE_DIRECTORY)
         gtk_box_append (GTK_BOX (box), gtk_image_new_from_icon_name ("go-next-symbolic"));
+    g_object_set_data (G_OBJECT (box), "miller-row", row);
     gtk_list_item_set_child (row, box);
 }
 
@@ -521,8 +529,41 @@ hidden_changed (GSettings *settings, const char *key, GtkFilter *filter)
     gtk_filter_changed (filter, GTK_FILTER_CHANGE_DIFFERENT);
 }
 
+static void
+column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile *directory)
+{
+    GtkWidget *list = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
+    GtkWidget *view = gtk_widget_get_ancestor (list, NAUTILUS_TYPE_FILES_VIEW);
+    GtkWidget *hit = gtk_widget_pick (list, x, y, GTK_PICK_DEFAULT);
+    GtkSingleSelection *model = GTK_SINGLE_SELECTION (gtk_list_view_get_model (GTK_LIST_VIEW (list)));
+    graphene_point_t point;
+    g_autoptr (GFile) target = NULL;
+
+    if (!view || !gtk_widget_compute_point (list, view, &GRAPHENE_POINT_INIT (x, y), &point))
+        return;
+
+    gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+    while (hit && gtk_widget_get_parent (hit) != list)
+        hit = gtk_widget_get_parent (hit);
+
+    GtkWidget *box = hit ? gtk_widget_get_first_child (hit) : NULL;
+    GtkListItem *row = box ? g_object_get_data (G_OBJECT (box), "miller-row") : NULL;
+    if (row && gtk_list_item_get_item (row))
+    {
+        target = item_location (gtk_list_item_get_item (row));
+        gtk_widget_grab_focus (hit);
+        gtk_single_selection_set_selected (model, gtk_list_item_get_position (row));
+    }
+    else
+    {
+        gtk_single_selection_set_selected (model, GTK_INVALID_LIST_POSITION);
+    }
+    nautilus_files_view_popup_column (NAUTILUS_FILES_VIEW (view), target ? target : directory,
+                                      target == NULL, &point);
+}
+
 static GtkWidget *
-directory_column (GFile *file)
+directory_column (GFile *file, NautilusListBase *base)
 {
     GtkDirectoryList *dir = gtk_directory_list_new ("standard::name,standard::display-name,standard::type,standard::icon,standard::is-hidden", file);
     GtkCustomFilter *filter = gtk_custom_filter_new (visible_entry, NULL, NULL);
@@ -536,8 +577,14 @@ directory_column (GFile *file)
     gtk_single_selection_set_model (selection, G_LIST_MODEL (sorted));
     g_object_unref (sorted);
     GtkListItemFactory *factory = gtk_signal_list_item_factory_new ();
-    g_signal_connect (factory, "bind", G_CALLBACK (bind_entry), NULL);
+    g_signal_connect_object (factory, "bind", G_CALLBACK (bind_entry), base, 0);
     GtkWidget *list = gtk_list_view_new (GTK_SELECTION_MODEL (selection), factory);
+    gtk_widget_add_css_class (list, "phayndr-miller-list");
+    GtkGesture *click = gtk_gesture_click_new ();
+    gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (click), GDK_BUTTON_SECONDARY);
+    gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (click), GTK_PHASE_CAPTURE);
+    g_signal_connect_object (click, "pressed", G_CALLBACK (column_pressed), file, 0);
+    gtk_widget_add_controller (list, GTK_EVENT_CONTROLLER (click));
     g_object_set_data (G_OBJECT (list), "miller", GINT_TO_POINTER (1));
     g_signal_connect (list, "activate", G_CALLBACK (open_entry), NULL);
     GtkWidget *column = gtk_scrolled_window_new ();
@@ -573,7 +620,8 @@ update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *col
     else
         folder = g_file_info_get_file_type (G_FILE_INFO (item)) == G_FILE_TYPE_DIRECTORY;
 
-    next = folder ? directory_column (file) : preview_new (file);
+    NautilusListBase *base = NAUTILUS_LIST_BASE (gtk_widget_get_first_child (box));
+    next = folder ? directory_column (file, base) : preview_new (file);
     gtk_widget_set_size_request (next, folder ? 250 : 290, -1);
     gtk_box_append (GTK_BOX (box), gtk_separator_new (GTK_ORIENTATION_VERTICAL));
     gtk_box_append (GTK_BOX (box), next);
@@ -625,6 +673,8 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
         gtk_scrolled_window_set_policy (scroll, GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
         GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
         GtkWidget *bin = adw_bin_new ();
+        gtk_widget_add_css_class (box, "phayndr-gallery");
+        gtk_widget_add_css_class (root, "phayndr-filmstrip");
         gtk_widget_set_vexpand (bin, TRUE);
         gtk_widget_set_vexpand (root, FALSE);
         gtk_widget_set_size_request (root, -1, 150);

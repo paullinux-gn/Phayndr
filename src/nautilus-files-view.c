@@ -2713,7 +2713,9 @@ get_folder_zoom_key (NautilusFilesView *self,
         case NAUTILUS_VIEW_GRID_ID:
             return NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM;
         case NAUTILUS_VIEW_LIST_ID:
-            return NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM;
+            return self->layout_id == NAUTILUS_VIEW_COLUMNS_ID
+                   ? NAUTILUS_METADATA_KEY_PHAYNDR_COLUMN_ZOOM
+                   : NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM;
         default:
             return NULL;
     }
@@ -2734,6 +2736,11 @@ restore_folder_zoom (NautilusFilesView *self)
     {
         level = g_settings_get_enum (nautilus_list_view_preferences,
                                      NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_ZOOM_LEVEL);
+    }
+    if (self->layout_id == NAUTILUS_VIEW_COLUMNS_ID && self->directory_as_file)
+    {
+        level = phayndr_folder_get_zoom_level (self->directory_as_file, NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM,
+                                               NAUTILUS_LIST_ZOOM_LEVEL_SMALL, info.zoom_level_max, level);
     }
     level = CLAMP (level, info.zoom_level_min, info.zoom_level_max);
 
@@ -7001,6 +7008,15 @@ update_actions_clipboard_contents_received (GObject      *source_object,
     view_set_link_action_enabled (self, clip != NULL && !nautilus_clipboard_is_cut (clip));
 }
 
+static gboolean
+clipboard_has_paste_data (GdkContentFormats *formats)
+{
+    return gdk_content_formats_contain_gtype (formats, NAUTILUS_TYPE_CLIPBOARD) ||
+           gdk_content_formats_contain_gtype (formats, GDK_TYPE_FILE_LIST) ||
+           gdk_content_formats_contain_gtype (formats, G_TYPE_FILE) ||
+           gdk_content_formats_contain_gtype (formats, GDK_TYPE_TEXTURE);
+}
+
 static void
 update_actions_state_for_clipboard_targets (NautilusFilesView *self)
 {
@@ -7011,10 +7027,7 @@ update_actions_state_for_clipboard_targets (NautilusFilesView *self)
 
     clipboard = gtk_widget_get_clipboard (GTK_WIDGET (self));
     formats = gdk_clipboard_get_formats (clipboard);
-    is_data_copied = gdk_content_formats_contain_gtype (formats, NAUTILUS_TYPE_CLIPBOARD) ||
-                     gdk_content_formats_contain_gtype (formats, GDK_TYPE_FILE_LIST) ||
-                     gdk_content_formats_contain_gtype (formats, G_TYPE_FILE) ||
-                     gdk_content_formats_contain_gtype (formats, GDK_TYPE_TEXTURE);
+    is_data_copied = clipboard_has_paste_data (formats);
 
     action = g_action_map_lookup_action (G_ACTION_MAP (self->view_action_group),
                                          "paste");
@@ -8111,6 +8124,124 @@ on_selection_popover_closed (GtkPopover    *popover,
     /* GTK can close the popover just before activating the menu action. */
     g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, clear_previous_context_selection,
                      g_object_ref (action), g_object_unref);
+}
+
+static void
+column_create_folder (const char *name, gboolean with_selection, gpointer data)
+{
+    nautilus_file_operations_new_folder (NULL, NULL, data, name, NULL, NULL);
+}
+
+static void
+column_rename (NautilusFile *file, const char *name, gpointer data)
+{
+    g_autoptr (GFile) location = nautilus_file_get_location (file);
+    nautilus_file_operations_rename (location, name, GTK_WIDGET (data), NULL, NULL, NULL);
+}
+
+/* The popover takes focus away from the list. Keep the actual target on
+ * the action so commands never fall back to the root column selection. */
+static void
+column_command (GSimpleAction *action, GVariant *parameter, NautilusFilesView *self)
+{
+    const char *command = g_variant_get_string (parameter, NULL);
+    NautilusFile *file = g_object_get_data (G_OBJECT (action), "file");
+    g_autoptr (GFile) location = nautilus_file_get_location (file);
+    GList files = { .data = file };
+
+    if (g_str_equal (command, "open") || g_str_equal (command, "tab"))
+        nautilus_files_view_activate_file (self, file, g_str_equal (command, "tab") ? NAUTILUS_OPEN_FLAG_NEW_TAB : 0);
+    else if (g_str_equal (command, "copy") || g_str_equal (command, "cut"))
+        nautilus_clipboard_prepare_for_files (gtk_widget_get_clipboard (GTK_WIDGET (self)),
+                                              &files, g_str_equal (command, "cut"));
+    else if (g_str_equal (command, "paste"))
+        paste_files (self, g_file_get_uri (location), FALSE);
+    else if (g_str_equal (command, "folder"))
+    {
+        g_autoptr (NautilusDirectory) directory = nautilus_directory_get (location);
+        char *uri = g_file_get_uri (location);
+        NautilusNewFolderDialog *dialog = nautilus_new_folder_dialog_new (GTK_WIDGET (self), directory,
+                                                                         FALSE, NULL, column_create_folder, uri);
+        g_object_set_data_full (G_OBJECT (dialog), "column-uri", uri, g_free);
+    }
+    else if (g_str_equal (command, "rename"))
+    {
+        GdkRectangle *rect = g_object_get_data (G_OBJECT (action), "point");
+        nautilus_rename_file_popover_show_for_file (NAUTILUS_RENAME_FILE_POPOVER (self->rename_file_popover),
+                                                   file, rect, column_rename, self);
+    }
+    else if (g_str_equal (command, "trash"))
+    {
+        GList locations = { .data = location };
+        nautilus_file_operations_trash_or_delete_async (&locations, nautilus_files_view_get_containing_window (self),
+                                                        NULL, NULL, NULL);
+    }
+    else if (g_str_equal (command, "properties"))
+    {
+        g_autoptr (GFile) parent = g_file_get_parent (location);
+        nautilus_properties_present_dialog (&files, GTK_WIDGET (self), parent);
+    }
+}
+
+static void
+column_menu_ready (NautilusFile *file, gpointer data)
+{
+    g_autoptr (GtkWidget) menu = data;
+    g_autoptr (GMenu) model = g_menu_new ();
+    gboolean background = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (menu), "background"));
+
+    if (!gtk_widget_get_parent (menu) || !gtk_widget_get_mapped (gtk_widget_get_parent (menu)))
+        return;
+
+    if (!background)
+        g_menu_append (model, _("Open"), "column.run::open");
+    if (nautilus_file_is_directory (file))
+    {
+        g_menu_append (model, _("Open in New Tab"), "column.run::tab");
+        if (nautilus_file_can_write (file))
+        {
+            if (background)
+                g_menu_append (model, _("New Folder…"), "column.run::folder");
+            if (clipboard_has_paste_data (gdk_clipboard_get_formats (gtk_widget_get_clipboard (menu))))
+                g_menu_append (model, background ? _("Paste") : _("Paste Into Folder"), "column.run::paste");
+        }
+    }
+    if (!background)
+    {
+        if (nautilus_file_can_delete (file))
+            g_menu_append (model, _("Cut"), "column.run::cut");
+        g_menu_append (model, _("Copy"), "column.run::copy");
+        if (nautilus_file_can_rename (file))
+            g_menu_append (model, _("Rename…"), "column.run::rename");
+        if (nautilus_file_can_trash (file))
+            g_menu_append (model, _("Move to Trash"), "column.run::trash");
+    }
+    g_menu_append (model, _("Properties"), "column.run::properties");
+    gtk_popover_menu_set_menu_model (GTK_POPOVER_MENU (menu), G_MENU_MODEL (model));
+    gtk_popover_popup (GTK_POPOVER (menu));
+}
+
+void
+nautilus_files_view_popup_column (NautilusFilesView *self, GFile *target,
+                                  gboolean background, const graphene_point_t *point)
+{
+    g_autoptr (GSimpleActionGroup) actions = g_simple_action_group_new ();
+    g_autoptr (GSimpleAction) run = g_simple_action_new ("run", G_VARIANT_TYPE_STRING);
+    NautilusFile *file = nautilus_file_get (target);
+    GdkRectangle rect = { point->x, point->y, 1, 1 };
+
+    g_clear_pointer (&self->selection_menu, gtk_widget_unparent);
+    GtkWidget *menu = self->selection_menu = gtk_popover_menu_new_from_model (NULL);
+    gtk_widget_set_parent (menu, GTK_WIDGET (self));
+    gtk_popover_set_has_arrow (GTK_POPOVER (menu), FALSE);
+    gtk_popover_set_pointing_to (GTK_POPOVER (menu), &rect);
+    g_object_set_data (G_OBJECT (menu), "background", GINT_TO_POINTER (background));
+    g_object_set_data_full (G_OBJECT (run), "file", file, g_object_unref);
+    g_object_set_data_full (G_OBJECT (run), "point", g_memdup2 (&rect, sizeof rect), g_free);
+    g_signal_connect_object (run, "activate", G_CALLBACK (column_command), self, 0);
+    g_action_map_add_action (G_ACTION_MAP (actions), G_ACTION (run));
+    gtk_widget_insert_action_group (menu, "column", G_ACTION_GROUP (actions));
+    nautilus_file_call_when_ready (file, NAUTILUS_ATTRIBUTE_INFO, column_menu_ready, g_object_ref (menu));
 }
 
 static void

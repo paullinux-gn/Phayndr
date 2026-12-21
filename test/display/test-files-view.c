@@ -153,6 +153,10 @@ run_view_zoom_testcase (GSettings   *view_setting,
     const char *key = view_info.view_id == NAUTILUS_VIEW_GRID_ID
                       ? NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM
                       : NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM;
+    if (view_id == NAUTILUS_VIEW_COLUMNS_ID)
+    {
+        key = NAUTILUS_METADATA_KEY_PHAYNDR_COLUMN_ZOOM;
+    }
     create_multiple_files ("zoom_test", file_count);
 
     nautilus_files_view_set_location (files_view, tmp_location);
@@ -173,7 +177,7 @@ run_view_zoom_testcase (GSettings   *view_setting,
     g_assert_true (g_action_get_enabled (action_zoom_standard));
     g_assert_cmpint (nautilus_list_base_get_zoom_level (list_base), ==, view_info.zoom_level_max);
     g_assert_cmpint (phayndr_folder_get_zoom_level (folder, key, view_info.zoom_level_min,
-                                                   view_info.zoom_level_max, -1), ==, view_info.zoom_level_max);
+                                                   view_info.zoom_level_max, G_MININT), ==, view_info.zoom_level_max);
     g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key), ==, default_zoom_level);
 
     /* Zoom out until we reach the max (action becomes disabled) */
@@ -185,8 +189,15 @@ run_view_zoom_testcase (GSettings   *view_setting,
     g_assert_true (g_action_get_enabled (action_zoom_standard));
     g_assert_cmpint (nautilus_list_base_get_zoom_level (list_base), ==, view_info.zoom_level_min);
     g_assert_cmpint (phayndr_folder_get_zoom_level (folder, key, view_info.zoom_level_min,
-                                                   view_info.zoom_level_max, -1), ==, view_info.zoom_level_min);
+                                                   view_info.zoom_level_max, G_MININT), ==, view_info.zoom_level_min);
     g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key), ==, default_zoom_level);
+
+    if (view_id == NAUTILUS_VIEW_COLUMNS_ID)
+    {
+        guint size;
+        g_object_get (list_base, "icon-size", &size, NULL);
+        g_assert_cmpuint (size, ==, 12);
+    }
 
     /* Now set to standard and ensure the standard action becomes disabled */
     gtk_widget_activate_action (GTK_WIDGET (files_view), "view.zoom-standard", NULL);
@@ -195,7 +206,7 @@ run_view_zoom_testcase (GSettings   *view_setting,
     g_assert_false (g_action_get_enabled (action_zoom_standard));
     g_assert_cmpint (nautilus_list_base_get_zoom_level (list_base), ==, view_info.zoom_level_standard);
     g_assert_cmpint (phayndr_folder_get_zoom_level (folder, key, view_info.zoom_level_min,
-                                                   view_info.zoom_level_max, -1), ==, view_info.zoom_level_standard);
+                                                   view_info.zoom_level_max, G_MININT), ==, view_info.zoom_level_standard);
     g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key), ==, default_zoom_level);
 
     test_clear_tmp_dir ();

@@ -518,7 +518,8 @@ window.devel.phayndr-window toolbarview > .top-bar {
   background-color: color-mix(in srgb, @accent_bg_color 22%, transparent);
 }
 
-.phayndr-content.zebra-rows .nautilus-list-view columnview > listview > row:nth-child(even):not(:selected):not(:hover):not(:drop(active)) {
+.phayndr-content.zebra-rows .nautilus-list-view columnview > listview > row:nth-child(even):not(:selected):not(:hover):not(:drop(active)),
+.phayndr-content.zebra-rows .phayndr-miller-list > row:nth-child(even):not(:selected):not(:hover):not(:drop(active)) {
   background-color: color-mix(in srgb, var(--view-fg-color) var(--phayndr-zebra-strength, 4%), transparent);
 }
 
@@ -615,6 +616,11 @@ placesview list {
   padding: 2px;
 }
 
+.phayndr-miller-list > row {
+  padding: 3px 0;
+}
+
+.phayndr-miller-icon,
 .nautilus-image {
   filter: drop-shadow(0px 1px 1px rgba(0,0,0,0.3));
 }
@@ -635,6 +641,7 @@ placesview list {
           drop-shadow(0px var(--phayndr-grid-shadow-offset) var(--phayndr-grid-shadow-offset) var(--phayndr-extra-icon-shadow));
 }
 
+.phayndr-content.pop-icons .phayndr-miller-icon,
 .phayndr-content.pop-icons .nautilus-list-view .nautilus-image:not(.file-thumbnail) {
   filter: drop-shadow(0px 1px 1px var(--phayndr-icon-contact-shadow))
           drop-shadow(0px var(--phayndr-list-shadow-offset) var(--phayndr-list-shadow-offset) var(--phayndr-extra-icon-shadow));
@@ -749,4 +756,11 @@ rubberband {
 
 .toolbar.no-bottom-padding {
   padding-bottom: 0px;
+}
+
+/* Keep the Gallery toggle transparent, including when selected. */
+.phayndr-view-modes > toggle:last-child {
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
 }

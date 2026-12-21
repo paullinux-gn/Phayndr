@@ -7,6 +7,23 @@ template $NautilusToolbar: Adw.Bin {
     Box header_toolbar {
       spacing: 6;
 
+      Adw.ToggleGroup pane_toggle_group {
+        valign: center;
+        notify::active-name => $on_pane_toggle_changed();
+
+        Adw.Toggle {
+          name: "single";
+          icon-name: "view-paged-symbolic";
+          tooltip: _("Single Pane");
+        }
+
+        Adw.Toggle {
+          name: "duo";
+          icon-name: "view-dual-symbolic";
+          tooltip: _("Duo Pane (F3)");
+        }
+      }
+
       Stack toolbar_switcher {
         valign: center;
         hexpand: false;
@@ -103,24 +120,6 @@ template $NautilusToolbar: Adw.Bin {
     $NautilusViewControls {
       visible: bind template.show-view-controls;
       window-slot: bind template.window-slot;
-    }
-
-    [end]
-    Adw.ToggleGroup pane_toggle_group {
-      valign: center;
-      notify::active-name => $on_pane_toggle_changed();
-
-      Adw.Toggle {
-        name: "single";
-        icon-name: "view-paged-symbolic";
-        tooltip: _("Single Pane");
-      }
-
-      Adw.Toggle {
-        name: "duo";
-        icon-name: "view-dual-symbolic";
-        tooltip: _("Duo Pane (F3)");
-      }
     }
 
     [end]

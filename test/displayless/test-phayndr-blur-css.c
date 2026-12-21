@@ -48,6 +48,9 @@ test_room_follows_the_real_sizes (void)
     g_autofree char *css = phayndr_blur_css_build (78, 30, TRUE, 90, 50);
 
     assert_contains (css, "gridview { padding-top: 90px; }");
+    assert_contains (css, ".phayndr-content.scroll-animation .phayndr-gallery,"
+                          "  .phayndr-content.scroll-animation listview.phayndr-miller-list,"
+                          "  .phayndr-content.scroll-animation .nautilus-grid-view:not(.phayndr-filmstrip) gridview { padding-top: 90px; }");
     assert_contains (css, "margin-top: -140px;");
     assert_contains (css, "padding-top: calc(140px + 16px);");
     assert_contains (css, "min-height: 108px;");

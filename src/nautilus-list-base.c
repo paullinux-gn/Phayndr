@@ -1287,7 +1287,7 @@ nautilus_list_base_class_init (NautilusListBaseClass *klass)
 
     properties[PROP_ICON_SIZE] = g_param_spec_uint ("icon-size",
                                                     "", "",
-                                                    NAUTILUS_LIST_ICON_SIZE_SMALL,
+                                                    PHAYNDR_COLUMN_ICON_SIZE_COMPACT,
                                                     NAUTILUS_GRID_ICON_SIZE_EXTRA_LARGE,
                                                     NAUTILUS_GRID_ICON_SIZE_LARGE,
                                                     G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);

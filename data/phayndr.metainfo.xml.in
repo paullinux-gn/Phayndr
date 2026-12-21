@@ -17,6 +17,11 @@
   <url type="vcs-browser">https://github.com/paullinux-gn/Phayndr</url>
   <launchable type="desktop-id">@appid@.desktop</launchable>
   <releases>
+    <release version="1.11" date="2026-12-21">
+      <description>
+        <p>Columns now supports right-click menus, compact icons, alternating rows and icon shadows. The first row and Gallery previews stay below the headerbar. The pane toggle sits to the left of the breadcrumbs.</p>
+      </description>
+    </release>
     <release version="1.10" date="2026-12-21">
       <description>
         <p>Browse folders in columns or explore a gallery with a large preview. Press Space for Quick Look, with page navigation for supported PDFs, DOCX and ODT files. Thumbnail loading now prioritizes recent requests and reuses cached images.</p>

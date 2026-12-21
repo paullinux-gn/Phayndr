@@ -4,7 +4,7 @@ Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, k
 
 ## Two-pane browsing
 
-- Press **F3** or use the headerbar control to toggle the second pane. Press **F6** to focus the other pane.
+- Press **F3** or use the toggle to the left of the breadcrumbs to toggle the second pane. Press **F6** to focus the other pane.
 - Open a location in the other pane from the sidebar or folder path menu. Each pane has its own folder, history, and tab strip.
 - Reorder tabs within a pane or choose **Move Tab to Other Pane** from a tab’s context menu.
 - Drag the divider between the two file panes to resize them. Phayndr remembers their proportions across launches.
@@ -13,6 +13,7 @@ Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, k
 
 - Switch among an icon grid, a list, an expandable list, Miller columns and Gallery. Each folder remembers its view mode. Use **View Options** to adjust sorting, zoom, columns, captions, and hidden files.
 - Press **Space** for [Quick Look](docs/quick-look.md). Browse files with the left and right arrow keys and switch between Fit Page and Fit Width for paginated documents.
+- In **Columns**, right-click an item or empty space in any folder. Zoom out with **Ctrl+−** for compact 12-pixel icons. Phayndr remembers the column zoom for each folder and applies the alternating row setting.
 - **Per-folder zoom** restores the last icon size when you return to a folder, including after a restart. Grid view has its own saved size, while list and expandable list share one. Folders without a saved size use the default. Press **Ctrl+0** to save the standard size for the current folder and view.
 - Navigate with the segmented folder path or press **Ctrl+L** to enter a location. Path segments also accept file drops, and long paths scroll horizontally.
 - Use **Search Current Folder** or **Search Everywhere** from the content pane’s headerbar. The two buttons sit next to each other.
@@ -50,7 +51,7 @@ The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
 ## Install or build a Flatpak
 
-Download the x86-64 Flatpak and its checksum from the [Phayndr 1.10 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.10).
+Download the x86-64 Flatpak and its checksum from the [Phayndr 1.11 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.11).
 
 Build the native worker as above on x86-64, install Flatpak Builder and configure Flathub. From the repository root, stage the committed sources with the worker and its licence files.
 
@@ -62,9 +63,9 @@ cp build/src/phayndr-office build/src/OpenDoc-LICENSE build/src/OpenDoc-NOTICE "
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
   "$stage/source/build-aux/flatpak/io.github.paullinux_gn.Phayndr.json"
-flatpak build-bundle flatpak-repo Phayndr-1.10-x86_64.flatpak \
+flatpak build-bundle flatpak-repo Phayndr-1.11-x86_64.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.10-x86_64.flatpak
+flatpak install --user ./Phayndr-1.11-x86_64.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

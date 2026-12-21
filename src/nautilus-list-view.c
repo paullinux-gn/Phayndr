@@ -83,7 +83,10 @@ static const NautilusViewInfo list_view_info =
 static NautilusViewInfo
 real_get_view_info (NautilusListBase *list_base)
 {
-    return list_view_info;
+    NautilusViewInfo info = list_view_info;
+    if (g_object_get_data (G_OBJECT (list_base), "miller"))
+        info.zoom_level_min = PHAYNDR_COLUMN_ZOOM_LEVEL_COMPACT;
+    return info;
 }
 
 static guint
@@ -91,6 +94,9 @@ get_icon_size_for_zoom_level (NautilusListZoomLevel zoom_level)
 {
     switch (zoom_level)
     {
+        case PHAYNDR_COLUMN_ZOOM_LEVEL_COMPACT:
+            return PHAYNDR_COLUMN_ICON_SIZE_COMPACT;
+
         case NAUTILUS_LIST_ZOOM_LEVEL_SMALL:
         {
             return NAUTILUS_LIST_ICON_SIZE_SMALL;
@@ -530,14 +536,14 @@ real_set_zoom_level (NautilusListBase *list_base,
 {
     NautilusListView *self = NAUTILUS_LIST_VIEW (list_base);
 
-    g_return_if_fail (new_level >= list_view_info.zoom_level_min &&
+    g_return_if_fail (new_level >= real_get_view_info (list_base).zoom_level_min &&
                       new_level <= list_view_info.zoom_level_max);
 
     self->zoom_level = new_level;
 
     g_object_notify (G_OBJECT (self), "icon-size");
 
-    if (self->zoom_level == NAUTILUS_LIST_ZOOM_LEVEL_SMALL)
+    if (self->zoom_level <= NAUTILUS_LIST_ZOOM_LEVEL_SMALL)
     {
         gtk_widget_add_css_class (GTK_WIDGET (self), "compact");
     }
