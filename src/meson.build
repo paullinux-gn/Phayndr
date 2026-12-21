@@ -136,6 +136,9 @@ libnautilus_sources = [
   'nautilus-files-view-dnd.c',
   'nautilus-files-view-dnd.h',
   'nautilus-files-view.c',
+  'phayndr-browser.c',
+  'phayndr-document.c',
+  'phayndr-pages.c',
   'nautilus-files-view.h',
   'nautilus-floating-bar.c',
   'nautilus-floating-bar.h',
@@ -302,6 +305,9 @@ libnautilus_sources = [
 ]
 
 nautilus_deps = [
+  dependency('libarchive'),
+  dependency('libxml-2.0'),
+  dependency('webkitgtk-6.0'),
   cloudproviders,
   config_h,
   gio_unix,
@@ -341,9 +347,34 @@ libnautilus_dep = declare_dependency(
   sources: resources_header,
 )
 
+page_workers = []
+if get_option('opendoc')
+  office_worker = custom_target(
+    'phayndr-office',
+    input: 'phayndr-office.rs',
+    output: ['phayndr-office', 'OpenDoc-LICENSE', 'OpenDoc-NOTICE'],
+    command: [find_program('../build-aux/build-opendoc.sh'), '@INPUT@', '@OUTPUT@'],
+    install: true,
+    install_dir: [bindir, datadir / 'licenses/phayndr', datadir / 'licenses/phayndr'],
+  )
+  page_workers += office_worker[0]
+endif
+
+poppler = dependency('poppler-glib', version: '>= 21.12', required: false)
+if poppler.found()
+  pdf_worker = executable(
+    'phayndr-pdf',
+    'phayndr-pdf.c',
+    dependencies: poppler,
+    install: true,
+  )
+  page_workers += pdf_worker
+endif
+
 nautilus = executable(
   application_executable,
   'nautilus-main.c',
+  link_depends: page_workers,
   dependencies: libnautilus_dep,
   install: true,
 )
@@ -359,3 +390,16 @@ executable(
   ],
   install: true,
 )
+
+# The page client locates its private renderer next to its executable.
+if get_option('tests') != 'none' and poppler.found()
+  page_test = executable(
+    'test-phayndr-pages',
+    '../test/displayless/test-phayndr-pages.c',
+    'phayndr-pages.c',
+    dependencies: [gtk, config_h],
+    include_directories: nautilus_include_dirs,
+    build_by_default: false,
+  )
+  test('test-phayndr-pages', page_test, depends: pdf_worker, suite: 'displayless')
+endif

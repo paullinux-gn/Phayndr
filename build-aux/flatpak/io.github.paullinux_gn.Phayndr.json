@@ -175,6 +175,38 @@
       ]
     },
     {
+      "name": "poppler",
+      "buildsystem": "cmake-ninja",
+      "cleanup": [
+        "/include",
+        "/lib/pkgconfig",
+        "/lib/cmake"
+      ],
+      "config-opts": [
+        "-DCMAKE_INSTALL_LIBDIR=lib",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DENABLE_GLIB=ON",
+        "-DENABLE_BOOST=OFF",
+        "-DENABLE_UTILS=OFF",
+        "-DENABLE_CPP=OFF",
+        "-DENABLE_QT5=OFF",
+        "-DENABLE_QT6=OFF",
+        "-DENABLE_GOBJECT_INTROSPECTION=OFF",
+        "-DBUILD_GTK_TESTS=OFF",
+        "-DBUILD_MANUAL_TESTS=OFF",
+        "-DENABLE_GPGME=OFF",
+        "-DENABLE_NSS3=OFF",
+        "-DENABLE_LIBCURL=OFF"
+      ],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://poppler.freedesktop.org/poppler-26.12.0.tar.xz",
+          "sha256": "1c15f3b4ce790e30bc3c4d32d98efb068a4d48701820ea377d257ced083be024"
+        }
+      ]
+    },
+    {
       "buildsystem": "meson",
       "builddir": true,
       "name": "nautilus",
@@ -208,6 +240,10 @@
           "type": "patch",
           "path": "libgxdp-use-portal-settings-in-flatpak.patch"
         }
+      ],
+      "post-install": [
+        "test -x /app/bin/phayndr-pdf",
+        "if test -f preview-worker/phayndr-office; then install -Dm755 preview-worker/phayndr-office /app/bin/phayndr-office && install -Dm644 -t /app/share/licenses/phayndr preview-worker/OpenDoc-LICENSE preview-worker/OpenDoc-NOTICE; fi"
       ]
     }
   ],

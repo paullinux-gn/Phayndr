@@ -26,6 +26,7 @@ struct _NautilusImage
     GFile *source;
     GdkTexture *texture;
     guint64 source_mtime;
+    guint64 source_size;
     gchar *source_content_type;
     GdkPaintable *fallback_paintable;
 
@@ -73,6 +74,7 @@ typedef struct
     GFile *file;
     GdkTexture *texture;
     guint64 mtime;
+    guint64 size;
 } ThumbnailCacheItem;
 
 static void
@@ -104,7 +106,8 @@ thumbnail_cache_get (GFile *file)
 static void
 thumbnail_cache_add (GFile      *file,
                      GdkTexture *texture,
-                     guint64     mtime)
+                     guint64     mtime,
+                     guint64     size)
 {
     if (G_UNLIKELY (thumbnail_cache == NULL))
     {
@@ -118,6 +121,7 @@ thumbnail_cache_add (GFile      *file,
     {
         g_set_object (&old_item->texture, texture);
         old_item->mtime = mtime;
+        old_item->size = size;
         nautilus_hash_queue_move_existing_to_tail (thumbnail_cache, file);
 
         return;
@@ -133,6 +137,7 @@ thumbnail_cache_add (GFile      *file,
     new_item->file = g_object_ref (file);
     new_item->texture = g_object_ref (texture);
     new_item->mtime = mtime;
+    new_item->size = size;
 
     nautilus_hash_queue_enqueue (thumbnail_cache, file, new_item);
 }
@@ -197,7 +202,7 @@ handle_loading_success (NautilusImage *self,
     nautilus_image_set_texture (self, texture);
     if (update_cache)
     {
-        thumbnail_cache_add (self->source, self->texture, self->source_mtime);
+        thumbnail_cache_add (self->source, self->texture, self->source_mtime, self->source_size);
     }
     g_clear_object (&self->cancellable);
 }
@@ -326,6 +331,7 @@ file_info_ready_callback (GObject      *source_object,
 
     ThumbnailCacheItem *cache_item = thumbnail_cache_get (self->source);
 
+    self->source_size = g_file_info_get_size (info);
     self->source_mtime = g_file_info_get_attribute_uint64 (info, G_FILE_ATTRIBUTE_TIME_MODIFIED);
 
     if (g_file_info_has_attribute (info, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE))
@@ -345,7 +351,7 @@ file_info_ready_callback (GObject      *source_object,
 
     /* Look in nautilus's thumbnail cache */
     if (cache_item != NULL &&
-        cache_item->mtime == self->source_mtime)
+        cache_item->mtime == self->source_mtime && cache_item->size == self->source_size)
     {
         handle_loading_success (self, cache_item->texture, FALSE);
 
@@ -563,6 +569,16 @@ void
 nautilus_image_set_source (NautilusImage *self,
                            GFile         *source)
 {
+    nautilus_image_set_known_source (self, source, 0, 0, NULL);
+}
+
+void
+nautilus_image_set_known_source (NautilusImage *self,
+                                 GFile         *source,
+                                 guint64        mtime,
+                                 guint64        size,
+                                 const char    *mime_type)
+{
     if (self->source == source ||
         (self->source != NULL && source != NULL &&
          g_file_equal (self->source, source)))
@@ -580,7 +596,17 @@ nautilus_image_set_source (NautilusImage *self,
     g_cancellable_cancel (self->cancellable);
     g_clear_object (&self->cancellable);
 
-    if (source != NULL)
+    /* File cells already know these attributes from directory enumeration.
+     * On a warm hit avoid another filesystem query and a fallback frame. */
+    ThumbnailCacheItem *cached = source && mtime && mime_type ? thumbnail_cache_get (source) : NULL;
+    if (cached && cached->mtime == mtime && cached->size == size)
+    {
+        self->source_content_type = g_strdup (mime_type);
+        self->source_mtime = mtime;
+        self->source_size = size;
+        handle_loading_success (self, cached->texture, FALSE);
+    }
+    else if (source != NULL)
     {
         self->cancellable = g_cancellable_new ();
         self->is_loading_attributes = TRUE;

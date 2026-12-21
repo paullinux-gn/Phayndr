@@ -64,11 +64,17 @@ update_view_buttons (NautilusViewControls *self)
             tree = g_str_equal (mode, "tree");
         }
     }
-    gboolean available = view_id == NAUTILUS_VIEW_GRID_ID || view_id == NAUTILUS_VIEW_LIST_ID;
+    gboolean available = view_id == NAUTILUS_VIEW_COLUMNS_ID ||
+                         view_id == NAUTILUS_VIEW_GALLERY_ID ||
+                         view_id == NAUTILUS_VIEW_GRID_ID || view_id == NAUTILUS_VIEW_LIST_ID;
 
     self->updating_buttons = TRUE;
+    adw_toggle_set_enabled (adw_toggle_group_get_toggle_by_name (self->view_toggle_group, "columns"),
+                            self->window_slot && nautilus_window_slot_get_mode (self->window_slot) == NAUTILUS_MODE_BROWSE);
     gtk_widget_set_sensitive (GTK_WIDGET (self->view_toggle_group), available);
     adw_toggle_group_set_active_name (self->view_toggle_group,
+                                      view_id == NAUTILUS_VIEW_COLUMNS_ID ? "columns" :
+                                      view_id == NAUTILUS_VIEW_GALLERY_ID ? "gallery" :
                                       view_id == NAUTILUS_VIEW_GRID_ID ? "grid" :
                                       tree ? "tree" : "list");
     self->updating_buttons = FALSE;
@@ -97,7 +103,7 @@ on_view_button_toggled (AdwToggleGroup       *group,
     {
         return;
     }
-    gboolean grid = g_str_equal (mode, "grid");
+    guint id = phayndr_view_id_for_mode (mode);
     GFile *location = nautilus_window_slot_get_location (self->window_slot);
     if (location == NULL)
     {
@@ -108,7 +114,7 @@ on_view_button_toggled (AdwToggleGroup       *group,
     const char *previous_mode = phayndr_folder_get_view_mode (folder);
     gboolean changed = g_strcmp0 (mode, previous_mode) != 0;
     NautilusFilesView *view = nautilus_window_slot_get_current_view (self->window_slot);
-    gboolean reload_list = !grid && changed && view != NULL &&
+    gboolean reload_list = id == NAUTILUS_VIEW_LIST_ID && changed && view != NULL &&
                            nautilus_files_view_get_view_id (view) == NAUTILUS_VIEW_LIST_ID;
 
     phayndr_folder_set_view_mode (folder, mode);
@@ -123,8 +129,7 @@ on_view_button_toggled (AdwToggleGroup       *group,
         }
     }
 
-    gtk_widget_activate_action (GTK_WIDGET (self), "slot.files-view-mode", "u",
-                                 grid ? NAUTILUS_VIEW_GRID_ID : NAUTILUS_VIEW_LIST_ID);
+    gtk_widget_activate_action (GTK_WIDGET (self), "slot.files-view-mode", "u", id);
     if (reload_list)
     {
         gtk_widget_activate_action (GTK_WIDGET (self), "slot.reload", NULL);

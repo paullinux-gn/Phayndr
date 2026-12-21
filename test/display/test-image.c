@@ -182,6 +182,20 @@ test_image_source_image_thumbnailed (void)
     g_assert_true (nautilus_image_get_status (image) == NAUTILUS_IMAGE_STATUS_THUMBNAIL);
     g_assert_cmpint (changed_counter, ==, 3);
 
+    /* A cell with matching enumeration data should paint immediately. */
+    g_autoptr (GFileInfo) info = g_file_query_info (image_source, "standard::size",
+                                                   G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    guint64 bytes = g_file_info_get_size (info);
+    nautilus_image_set_source (image, NULL);
+    nautilus_image_set_known_source (image, image_source, mtime, bytes, "image/png");
+    g_assert_cmpint (nautilus_image_get_status (image), ==, NAUTILUS_IMAGE_STATUS_THUMBNAIL);
+
+    /* A same-second replacement with a different size must be rechecked. */
+    nautilus_image_set_source (image, NULL);
+    nautilus_image_set_known_source (image, image_source, mtime, bytes + 1, "image/png");
+    g_assert_cmpint (nautilus_image_get_status (image), ==, NAUTILUS_IMAGE_STATUS_LOADING_ATTRIBUTES);
+    ITER_CONTEXT_WHILE (nautilus_image_get_status (image) == NAUTILUS_IMAGE_STATUS_LOADING_ATTRIBUTES);
+
     gtk_window_close (window);
     test_clear_tmp_dir ();
 }

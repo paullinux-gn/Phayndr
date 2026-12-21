@@ -101,7 +101,7 @@ struct NautilusDirectoryPrivate
 
 	ThumbnailInfoState *thumbnail_info_state;
 
-	ThumbnailBufState *thumbnail_buf_state;
+	ThumbnailBufState *thumbnail_buffers[4];
 
 	MountState *mount_state;
 

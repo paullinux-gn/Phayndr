@@ -276,13 +276,13 @@ nautilus_window_slot_get_view_id_for_location (NautilusWindowSlot *self,
     g_autoptr (NautilusFile) folder = nautilus_file_get (effective_location);
     const char *mode = phayndr_folder_get_view_mode (folder);
 
-    if (g_strcmp0 (mode, "grid") == 0)
-    {
-        return NAUTILUS_VIEW_GRID_ID;
-    }
-    if (g_strcmp0 (mode, "list") == 0 || g_strcmp0 (mode, "tree") == 0)
-    {
+    guint id = phayndr_view_id_for_mode (mode);
+    /* Child columns browse independent directories outside chooser filters. */
+    if (id == NAUTILUS_VIEW_COLUMNS_ID && self->mode != NAUTILUS_MODE_BROWSE)
         return NAUTILUS_VIEW_LIST_ID;
+    if (id != NAUTILUS_VIEW_INVALID_ID)
+    {
+        return id;
     }
 
     return self->default_view_id;
@@ -1092,6 +1092,13 @@ static void
 change_files_view_mode (NautilusWindowSlot *self,
                         guint               view_id)
 {
+    /* These layouts are per-folder and do not change the default viewer. */
+    if (view_id == NAUTILUS_VIEW_COLUMNS_ID || view_id == NAUTILUS_VIEW_GALLERY_ID)
+    {
+        nautilus_window_slot_set_view_id (self, view_id);
+        return;
+    }
+
     g_return_if_fail (view_id == NAUTILUS_VIEW_LIST_ID ||
                       view_id == NAUTILUS_VIEW_GRID_ID);
 

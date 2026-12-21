@@ -1,0 +1,657 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+#include "config.h"
+#include "phayndr-browser.h"
+#include "phayndr-document.h"
+#include "phayndr-pages.h"
+#include "nautilus-list-base-private.h"
+#include "nautilus-view-item.h"
+#include "nautilus-file.h"
+#include "nautilus-files-view.h"
+#include "nautilus-global-preferences.h"
+#include "nautilus-image.h"
+#include <webkit/webkit.h>
+#include <glycin.h>
+#include <glycin-gtk4.h>
+#include <glib/gi18n.h>
+
+static GFile *
+item_location (GObject *object)
+{
+    if (GTK_IS_TREE_LIST_ROW (object))
+    {
+        g_autoptr (NautilusViewItem) item = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (object));
+        return item ? nautilus_file_get_location (nautilus_view_item_get_file (item)) : NULL;
+    }
+    if (G_IS_FILE_INFO (object))
+        return G_FILE (g_object_ref (g_file_info_get_attribute_object (G_FILE_INFO (object), "standard::file")));
+    return NULL;
+}
+
+static guint
+selected_position (GtkSelectionModel *model)
+{
+    g_autoptr (GtkBitset) selected = gtk_selection_model_get_selection (model);
+    return gtk_bitset_get_minimum (selected);
+}
+
+/* Never hold the preview widget alive while loading an earlier selection. */
+typedef struct
+{
+    GWeakRef target;
+    char *details;
+    char *text;
+    GdkTexture *texture;
+    GIcon *icon;
+    gboolean thumbnail;
+    gboolean pdf;
+    gboolean markup;
+    gboolean html_file;
+    char *office_html;
+    PhayndrPages *pages;
+} Preview;
+
+static void
+preview_free (Preview *preview)
+{
+    g_weak_ref_clear (&preview->target);
+    g_free (preview->details);
+    g_free (preview->text);
+    g_free (preview->office_html);
+    g_clear_pointer (&preview->pages, phayndr_pages_unref);
+    g_clear_object (&preview->texture);
+    g_clear_object (&preview->icon);
+    g_free (preview);
+}
+
+/* Render only the first page, with a bounded long edge. Keep the system
+ * thumbnail as a fallback when Poppler is unavailable or the PDF is locked. */
+static GdkTexture *
+render_pdf (GFile *file, GCancellable *cancel)
+{
+    g_autofree char *path = g_file_get_path (file);
+    g_autoptr (GSubprocess) renderer = g_subprocess_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                                        G_SUBPROCESS_FLAGS_STDERR_SILENCE,
+                                                        NULL, "pdftoppm", "-singlefile", "-f", "1",
+                                                        "-l", "1", "-scale-to", "2400", "-png", path, NULL);
+    if (!renderer)
+        return NULL;
+
+    g_autoptr (GBytes) bytes = NULL;
+    if (!g_subprocess_communicate (renderer, NULL, cancel, &bytes, NULL, NULL))
+    {
+        g_subprocess_force_exit (renderer);
+        return NULL;
+    }
+    if (!g_subprocess_get_successful (renderer) || g_cancellable_is_cancelled (cancel))
+        return NULL;
+    return gdk_texture_new_from_bytes (bytes, NULL);
+}
+
+static void
+read_preview (GTask *task, gpointer source, gpointer data, GCancellable *cancel)
+{
+    GFile *file = source;
+    Preview *preview = data;
+    g_autoptr (GFileInfo) info = g_file_query_info (file, "standard::size,standard::content-type,standard::icon,standard::type,etag::value",
+                                                   G_FILE_QUERY_INFO_NONE, cancel, NULL);
+    if (!info || g_task_return_error_if_cancelled (task))
+    {
+        if (!info)
+            g_task_return_boolean (task, FALSE);
+        return;
+    }
+
+    const char *type = g_file_info_get_content_type (info);
+    goffset size = g_file_info_get_size (info);
+    gboolean regular = g_file_info_get_file_type (info) == G_FILE_TYPE_REGULAR;
+    g_autofree char *description = type ? g_content_type_get_description (type) : NULL;
+    g_autofree char *formatted = regular ? g_format_size (size) : NULL;
+    preview->details = g_strjoin (" · ", description ? description : "", formatted, NULL);
+    preview->thumbnail = regular && type && g_file_is_native (file) &&
+                         (g_str_has_prefix (type, "video/") || g_str_equal (type, "application/pdf"));
+    g_set_object (&preview->icon, g_file_info_get_icon (info));
+
+    preview->pdf = preview->thumbnail && g_str_equal (type, "application/pdf");
+    if (regular && type && g_file_is_native (file))
+    {
+        g_autofree char *name = g_file_get_basename (file);
+        const char *ext = strrchr (name, '.');
+        preview->html_file = g_str_equal (type, "text/html") || g_str_equal (type, "application/xhtml+xml") ||
+                             (ext && (!g_ascii_strcasecmp (ext, ".html") || !g_ascii_strcasecmp (ext, ".htm")));
+        gboolean office = ext && (g_ascii_strcasecmp (ext, ".docx") == 0 ||
+                                  g_ascii_strcasecmp (ext, ".odt") == 0);
+        if (preview->pdf || (office && size <= 96 * 1024 * 1024))
+        {
+            preview->pages = phayndr_pages_new (file, info, preview->pdf, cancel);
+            preview->texture = phayndr_pages_first (preview->pages);
+            if (preview->texture || g_cancellable_is_cancelled (cancel))
+            {
+                g_task_return_boolean (task, TRUE);
+                return;
+            }
+            g_clear_pointer (&preview->pages, phayndr_pages_unref);
+        }
+        if (!preview->html_file)
+            preview->office_html = phayndr_office_html (file, type, cancel);
+        if (preview->html_file || preview->office_html)
+        {
+            g_task_return_boolean (task, TRUE);
+            return;
+        }
+        preview->text = phayndr_document_markup (file, type, cancel);
+    }
+    if (preview->text)
+        preview->markup = TRUE;
+    else if (preview->pdf)
+    {
+        preview->texture = render_pdf (file, cancel);
+    }
+    else if (regular && type && g_file_is_native (file) && size <= 96 * 1024 * 1024 &&
+        g_str_has_prefix (type, "image/"))
+    {
+        g_autoptr (GlyLoader) loader = gly_loader_new (file);
+        g_autoptr (GlyImage) image = gly_loader_load (loader, NULL);
+        if (image && !g_cancellable_is_cancelled (cancel) &&
+            (guint64) gly_image_get_width (image) * gly_image_get_height (image) <= 64000000)
+        {
+            g_autoptr (GlyFrameRequest) request = gly_frame_request_new ();
+            gly_frame_request_set_scale (request, 1600, 1600);
+            g_autoptr (GlyFrame) frame = gly_image_get_specific_frame (image, request, NULL);
+            if (frame)
+                preview->texture = gly_gtk_frame_get_texture (frame);
+        }
+    }
+    else if (regular && type && g_file_is_native (file) && g_content_type_is_a (type, "text/plain"))
+    {
+        g_autoptr (GFileInputStream) stream = g_file_read (file, cancel, NULL);
+        g_autofree char *buffer = g_malloc (65536);
+        gsize count;
+        if (stream && g_input_stream_read_all (G_INPUT_STREAM (stream), buffer, 65536, &count, cancel, NULL))
+            preview->text = g_utf8_make_valid (buffer, count);
+    }
+    g_task_return_boolean (task, TRUE);
+}
+
+static void
+size_pdf (GtkAdjustment *width, GtkPicture *picture)
+{
+    GdkPaintable *page = gtk_picture_get_paintable (picture);
+    double ratio = gdk_paintable_get_intrinsic_aspect_ratio (page);
+    double available = gtk_adjustment_get_page_size (width);
+    if (ratio > 0 && available > 0)
+        gtk_widget_set_size_request (GTK_WIDGET (picture), -1, MIN (available / ratio, 16000));
+}
+
+static void
+toggle_pdf_fit (GtkToggleButton *button, GtkScrolledWindow *scroll)
+{
+    gboolean full = gtk_toggle_button_get_active (button);
+    GtkWidget *viewport = gtk_scrolled_window_get_child (scroll);
+    GtkWidget *picture = gtk_viewport_get_child (GTK_VIEWPORT (viewport));
+    gtk_scrolled_window_set_policy (scroll, GTK_POLICY_NEVER, full ? GTK_POLICY_NEVER : GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_size_request (picture, -1, -1);
+    if (!full)
+        size_pdf (gtk_scrolled_window_get_hadjustment (scroll), GTK_PICTURE (picture));
+    gtk_button_set_label (GTK_BUTTON (button), full ? _("Fit Width") : _("Fit Page"));
+}
+
+/* GtkViewport updates its adjustments during allocation. Change the child
+ * request afterwards so GTK schedules a fresh layout for the taller page. */
+static gboolean
+resize_pdf (gpointer data)
+{
+    GtkScrolledWindow *scroll = data;
+    GtkPolicyType policy;
+    gtk_scrolled_window_get_policy (scroll, NULL, &policy);
+    GtkWidget *viewport = gtk_scrolled_window_get_child (scroll);
+    if (viewport && policy == GTK_POLICY_AUTOMATIC)
+        size_pdf (gtk_scrolled_window_get_hadjustment (scroll),
+                  GTK_PICTURE (gtk_viewport_get_child (GTK_VIEWPORT (viewport))));
+    return G_SOURCE_REMOVE;
+}
+
+static void
+page_changed (GtkPicture *picture, GParamSpec *spec, GtkScrolledWindow *scroll)
+{
+    resize_pdf (scroll);
+}
+
+static void
+pdf_width_changed (GtkAdjustment *width, GParamSpec *spec, GtkScrolledWindow *scroll)
+{
+    g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, resize_pdf, g_object_ref (scroll), g_object_unref);
+}
+
+/* A preview is a read-only document. Only the initial load is allowed. */
+static gboolean
+preview_policy (WebKitWebView *view, WebKitPolicyDecision *decision,
+                WebKitPolicyDecisionType type, gpointer data)
+{
+    if (type == WEBKIT_POLICY_DECISION_TYPE_RESPONSE)
+        return FALSE;
+    if (type == WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION &&
+        !g_object_get_data (G_OBJECT (view), "preview-loaded"))
+    {
+        g_object_set_data (G_OBJECT (view), "preview-loaded", GINT_TO_POINTER (1));
+        return FALSE;
+    }
+    webkit_policy_decision_ignore (decision);
+    return TRUE;
+}
+
+static GtkWidget *
+document_view (GFile *file, Preview *preview)
+{
+    g_autoptr (WebKitSettings) settings = webkit_settings_new ();
+    webkit_settings_set_enable_javascript (settings, FALSE);
+    webkit_settings_set_enable_javascript_markup (settings, FALSE);
+    webkit_settings_set_enable_html5_local_storage (settings, FALSE);
+    webkit_settings_set_enable_media (settings, FALSE);
+    g_autoptr (WebKitNetworkSession) session = webkit_network_session_new_ephemeral ();
+    const char *policy = preview->html_file
+        ? "default-src 'none'; img-src data: file:; style-src 'unsafe-inline' file:; font-src data: file:; form-action 'none'; base-uri 'none'"
+        : "default-src 'none'; img-src data:; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'";
+    WebKitWebView *view = g_object_new (WEBKIT_TYPE_WEB_VIEW,
+                                       "settings", settings,
+                                       "network-session", session,
+                                       "default-content-security-policy", policy, NULL);
+    g_signal_connect (view, "decide-policy", G_CALLBACK (preview_policy), NULL);
+    if (preview->html_file)
+    {
+        g_autofree char *uri = g_file_get_uri (file);
+        webkit_web_view_load_uri (view, uri);
+    }
+    else
+        webkit_web_view_load_html (view, preview->office_html, NULL);
+    return GTK_WIDGET (view);
+}
+
+static void
+preview_ready (GObject *source, GAsyncResult *result, gpointer data)
+{
+    Preview *preview = g_task_get_task_data (G_TASK (result));
+    g_autoptr (GtkBox) box = g_weak_ref_get (&preview->target);
+    if (!box || !g_task_propagate_boolean (G_TASK (result), NULL))
+        return;
+
+    GtkWidget *content;
+    if (preview->html_file || preview->office_html)
+        content = document_view (G_FILE (source), preview);
+    else if (preview->texture)
+    {
+        content = gtk_picture_new_for_paintable (GDK_PAINTABLE (preview->texture));
+        gtk_picture_set_content_fit (GTK_PICTURE (content), GTK_CONTENT_FIT_CONTAIN);
+        if ((preview->pdf || preview->pages) && gtk_widget_get_ancestor (GTK_WIDGET (box), ADW_TYPE_DIALOG))
+        {
+            GtkWidget *scroll = gtk_scrolled_window_new ();
+            GtkScrolledWindow *window = GTK_SCROLLED_WINDOW (scroll);
+            gtk_scrolled_window_set_policy (window, GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+            gtk_scrolled_window_set_child (window, content);
+            g_signal_connect_object (gtk_scrolled_window_get_hadjustment (window), "notify::page-size",
+                                     G_CALLBACK (pdf_width_changed), scroll, 0);
+            g_signal_connect_object (content, "notify::paintable", G_CALLBACK (page_changed), scroll, 0);
+            GtkWidget *button = gtk_toggle_button_new_with_label (_("Fit Page"));
+            gtk_widget_set_halign (button, GTK_ALIGN_CENTER);
+            g_signal_connect_object (button, "toggled", G_CALLBACK (toggle_pdf_fit), scroll, 0);
+            if (preview->pages)
+                button = phayndr_pages_controls (preview->pages, GTK_PICTURE (content), window, button);
+            gtk_box_append (box, button);
+            content = scroll;
+        }
+    }
+    else if (preview->thumbnail)
+    {
+        NautilusImage *image = nautilus_image_new ();
+        nautilus_image_set_size (image, 192);
+        nautilus_image_set_source (image, G_FILE (source));
+        content = GTK_WIDGET (image);
+    }
+    else if (preview->text)
+    {
+        content = gtk_scrolled_window_new ();
+        GtkWidget *text = gtk_text_view_new ();
+        gtk_text_view_set_editable (GTK_TEXT_VIEW (text), FALSE);
+        gtk_text_view_set_monospace (GTK_TEXT_VIEW (text), !preview->markup);
+        gtk_text_view_set_wrap_mode (GTK_TEXT_VIEW (text), GTK_WRAP_WORD_CHAR);
+        GtkTextBuffer *buffer = gtk_text_view_get_buffer (GTK_TEXT_VIEW (text));
+        if (preview->markup)
+        {
+            GtkTextIter start;
+            gtk_text_view_set_left_margin (GTK_TEXT_VIEW (text), 24);
+            gtk_text_view_set_right_margin (GTK_TEXT_VIEW (text), 24);
+            gtk_text_view_set_top_margin (GTK_TEXT_VIEW (text), 16);
+            gtk_text_view_set_pixels_below_lines (GTK_TEXT_VIEW (text), 8);
+            gtk_text_buffer_get_start_iter (buffer, &start);
+            gtk_text_buffer_insert_markup (buffer, &start, preview->text, -1);
+        }
+        else
+            gtk_text_buffer_set_text (buffer, preview->text, -1);
+        gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (content), text);
+    }
+    else
+    {
+        content = preview->icon ? gtk_image_new_from_gicon (preview->icon)
+                                : gtk_image_new_from_icon_name ("text-x-generic");
+        gtk_image_set_pixel_size (GTK_IMAGE (content), 96);
+    }
+    gtk_widget_set_vexpand (content, TRUE);
+    gtk_box_prepend (box, content);
+    GtkWidget *details = gtk_label_new (preview->details);
+    gtk_label_set_ellipsize (GTK_LABEL (details), PANGO_ELLIPSIZE_END);
+    gtk_widget_add_css_class (details, "dim-label");
+    gtk_box_append (box, details);
+}
+
+static void
+cancel_preview (gpointer data)
+{
+    g_cancellable_cancel (data);
+    g_object_unref (data);
+}
+
+static GtkWidget *
+preview_new (GFile *file)
+{
+    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
+    gtk_widget_set_margin_top (box, 12);
+    gtk_widget_set_margin_bottom (box, 12);
+    gtk_widget_set_margin_start (box, 12);
+    gtk_widget_set_margin_end (box, 12);
+    gtk_widget_set_vexpand (box, TRUE);
+    gtk_widget_set_hexpand (box, TRUE);
+    g_autofree char *name = g_file_get_basename (file);
+    g_autofree char *display = g_filename_display_name (name);
+    GtkWidget *label = gtk_label_new (display);
+    gtk_label_set_ellipsize (GTK_LABEL (label), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_widget_add_css_class (label, "heading");
+    gtk_box_append (GTK_BOX (box), label);
+
+    Preview *preview = g_new0 (Preview, 1);
+    g_weak_ref_init (&preview->target, box);
+    GCancellable *cancel = g_cancellable_new ();
+    g_object_set_data_full (G_OBJECT (box), "cancel", cancel, cancel_preview);
+    g_autoptr (GTask) task = g_task_new (file, cancel, preview_ready, NULL);
+    g_task_set_task_data (task, preview, (GDestroyNotify) preview_free);
+    g_task_run_in_thread (task, read_preview);
+    return box;
+}
+
+static void
+refresh_preview (GtkSelectionModel *model, guint position, guint count, AdwBin *bin)
+{
+    guint index = selected_position (model);
+    if (index == GTK_INVALID_LIST_POSITION)
+        index = 0;
+    g_autoptr (GObject) item = g_list_model_get_item (G_LIST_MODEL (model), index);
+    g_autoptr (GFile) file = item_location (item);
+    adw_bin_set_child (bin, file ? preview_new (file) : NULL);
+}
+
+static void
+items_changed (GListModel *model, guint pos, guint removed, guint added, AdwBin *bin)
+{
+    if (pos == 0)
+        refresh_preview (GTK_SELECTION_MODEL (model), 0, 0, bin);
+}
+
+static gboolean
+look_key (GtkEventControllerKey *keys, guint key, guint code, GdkModifierType state,
+          GtkSelectionModel *model)
+{
+    AdwDialog *dialog = ADW_DIALOG (gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (keys)));
+    if (key == GDK_KEY_space || key == GDK_KEY_Escape)
+        return adw_dialog_close (dialog);
+    if (key != GDK_KEY_Left && key != GDK_KEY_Right)
+        return FALSE;
+    guint pos = selected_position (model);
+    if (pos == GTK_INVALID_LIST_POSITION)
+        pos = 0;
+    if (key == GDK_KEY_Left && pos > 0)
+        pos--;
+    else if (key == GDK_KEY_Right && pos + 1 < g_list_model_get_n_items (G_LIST_MODEL (model)))
+        pos++;
+    if (pos < g_list_model_get_n_items (G_LIST_MODEL (model)))
+        gtk_selection_model_select_item (model, pos, TRUE);
+    return TRUE;
+}
+
+GtkSelectionModel *
+phayndr_focused_column (GtkWidget *parent)
+{
+    GtkRoot *root = gtk_widget_get_root (parent);
+    GtkWidget *focus = root ? gtk_root_get_focus (root) : NULL;
+    GtkWidget *list = focus ? gtk_widget_get_ancestor (focus, GTK_TYPE_LIST_VIEW) : NULL;
+    if (list && gtk_widget_is_ancestor (list, parent) && g_object_get_data (G_OBJECT (list), "miller"))
+        return gtk_list_view_get_model (GTK_LIST_VIEW (list));
+    return NULL;
+}
+
+GFile *
+phayndr_column_selection (GtkSelectionModel *model)
+{
+    guint index = selected_position (model);
+    if (index == GTK_INVALID_LIST_POSITION)
+        return NULL;
+    g_autoptr (GObject) item = g_list_model_get_item (G_LIST_MODEL (model), index);
+    return item_location (item);
+}
+
+void
+phayndr_quick_look (GtkWidget *parent, GtkSelectionModel *model)
+{
+    GtkSelectionModel *column = phayndr_focused_column (parent);
+    if (column)
+        model = column;
+
+    AdwDialog *dialog = adw_dialog_new ();
+    adw_dialog_set_title (dialog, _("Quick Look"));
+    adw_dialog_set_content_width (dialog, 820);
+    adw_dialog_set_content_height (dialog, 600);
+    GtkWidget *toolbar = adw_toolbar_view_new ();
+    adw_toolbar_view_add_top_bar (ADW_TOOLBAR_VIEW (toolbar), adw_header_bar_new ());
+    GtkWidget *bin = adw_bin_new ();
+    adw_toolbar_view_set_content (ADW_TOOLBAR_VIEW (toolbar), bin);
+    adw_dialog_set_child (dialog, toolbar);
+    g_signal_connect_object (model, "selection-changed", G_CALLBACK (refresh_preview), bin, 0);
+    refresh_preview (model, 0, 0, ADW_BIN (bin));
+    GtkEventController *keys = gtk_event_controller_key_new ();
+    gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
+    g_object_set_data_full (G_OBJECT (dialog), "model", g_object_ref (model), g_object_unref);
+    g_signal_connect (keys, "key-pressed", G_CALLBACK (look_key), model);
+    gtk_widget_add_controller (GTK_WIDGET (dialog), keys);
+    adw_dialog_present (dialog, parent);
+}
+
+static void
+bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, gpointer data)
+{
+    GFileInfo *info = gtk_list_item_get_item (row);
+    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *name = gtk_label_new (g_file_info_get_display_name (info));
+    gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_label_set_xalign (GTK_LABEL (name), 0);
+    gtk_widget_set_hexpand (name, TRUE);
+    gtk_widget_set_size_request (box, -1, 36);
+    GIcon *icon = g_file_info_get_icon (info);
+    if (icon)
+        gtk_box_append (GTK_BOX (box), gtk_image_new_from_gicon (icon));
+    gtk_box_append (GTK_BOX (box), name);
+    if (g_file_info_get_file_type (info) == G_FILE_TYPE_DIRECTORY)
+        gtk_box_append (GTK_BOX (box), gtk_image_new_from_icon_name ("go-next-symbolic"));
+    gtk_list_item_set_child (row, box);
+}
+
+static void
+open_entry (GtkListView *list, guint position, gpointer data)
+{
+    g_autoptr (GFileInfo) info = g_list_model_get_item (G_LIST_MODEL (gtk_list_view_get_model (list)), position);
+    g_autoptr (GFile) file = item_location (G_OBJECT (info));
+    GtkWidget *view = gtk_widget_get_ancestor (GTK_WIDGET (list), NAUTILUS_TYPE_FILES_VIEW);
+    if (file && view)
+    {
+        g_autoptr (NautilusFile) entry = nautilus_file_get (file);
+        nautilus_files_view_activate_file (NAUTILUS_FILES_VIEW (view), entry, 0);
+    }
+}
+
+static int
+compare_entries (gconstpointer a, gconstpointer b, gpointer data)
+{
+    GFileInfo *left = (GFileInfo *) a;
+    GFileInfo *right = (GFileInfo *) b;
+    gboolean dir_a = g_file_info_get_file_type (left) == G_FILE_TYPE_DIRECTORY;
+    gboolean dir_b = g_file_info_get_file_type (right) == G_FILE_TYPE_DIRECTORY;
+    if (dir_a != dir_b)
+        return dir_b - dir_a;
+    return g_utf8_collate (g_file_info_get_display_name (left), g_file_info_get_display_name (right));
+}
+
+static gboolean
+visible_entry (gpointer item, gpointer data)
+{
+    return !g_file_info_get_is_hidden (item) ||
+           g_settings_get_boolean (gtk_filechooser_preferences, NAUTILUS_PREFERENCES_SHOW_HIDDEN_FILES);
+}
+
+static void update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *column);
+
+static void
+hidden_changed (GSettings *settings, const char *key, GtkFilter *filter)
+{
+    gtk_filter_changed (filter, GTK_FILTER_CHANGE_DIFFERENT);
+}
+
+static GtkWidget *
+directory_column (GFile *file)
+{
+    GtkDirectoryList *dir = gtk_directory_list_new ("standard::name,standard::display-name,standard::type,standard::icon,standard::is-hidden", file);
+    GtkCustomFilter *filter = gtk_custom_filter_new (visible_entry, NULL, NULL);
+    g_signal_connect_object (gtk_filechooser_preferences, "changed::" NAUTILUS_PREFERENCES_SHOW_HIDDEN_FILES,
+                             G_CALLBACK (hidden_changed), filter, 0);
+    GtkFilterListModel *filtered = gtk_filter_list_model_new (G_LIST_MODEL (dir), GTK_FILTER (filter));
+    GtkCustomSorter *sorter = gtk_custom_sorter_new (compare_entries, NULL, NULL);
+    GtkSortListModel *sorted = gtk_sort_list_model_new (G_LIST_MODEL (filtered), GTK_SORTER (sorter));
+    GtkSingleSelection *selection = gtk_single_selection_new (NULL);
+    gtk_single_selection_set_autoselect (selection, FALSE);
+    gtk_single_selection_set_model (selection, G_LIST_MODEL (sorted));
+    g_object_unref (sorted);
+    GtkListItemFactory *factory = gtk_signal_list_item_factory_new ();
+    g_signal_connect (factory, "bind", G_CALLBACK (bind_entry), NULL);
+    GtkWidget *list = gtk_list_view_new (GTK_SELECTION_MODEL (selection), factory);
+    g_object_set_data (G_OBJECT (list), "miller", GINT_TO_POINTER (1));
+    g_signal_connect (list, "activate", G_CALLBACK (open_entry), NULL);
+    GtkWidget *column = gtk_scrolled_window_new ();
+    gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (column), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (column), list);
+    g_signal_connect_object (selection, "selection-changed", G_CALLBACK (update_columns), column, 0);
+    return column;
+}
+
+static void
+update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *column)
+{
+    GtkWidget *box = gtk_widget_get_parent (column);
+    if (!GTK_IS_BOX (box))
+        return;
+    GtkWidget *next;
+    while ((next = gtk_widget_get_next_sibling (column)))
+        gtk_box_remove (GTK_BOX (box), next);
+
+    guint index = selected_position (model);
+    if (index == GTK_INVALID_LIST_POSITION)
+        return;
+    g_autoptr (GObject) item = g_list_model_get_item (G_LIST_MODEL (model), index);
+    g_autoptr (GFile) file = item_location (item);
+    if (!file)
+        return;
+    gboolean folder;
+    if (GTK_IS_TREE_LIST_ROW (item))
+    {
+        g_autoptr (NautilusViewItem) entry = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (item));
+        folder = nautilus_file_is_directory (nautilus_view_item_get_file (entry));
+    }
+    else
+        folder = g_file_info_get_file_type (G_FILE_INFO (item)) == G_FILE_TYPE_DIRECTORY;
+
+    next = folder ? directory_column (file) : preview_new (file);
+    gtk_widget_set_size_request (next, folder ? 250 : 290, -1);
+    gtk_box_append (GTK_BOX (box), gtk_separator_new (GTK_ORIENTATION_VERTICAL));
+    gtk_box_append (GTK_BOX (box), next);
+}
+
+static gboolean
+column_key (GtkEventControllerKey *keys, guint key, guint code, GdkModifierType state, GtkWidget *box)
+{
+    if ((key != GDK_KEY_Left && key != GDK_KEY_Right) ||
+        (state & gtk_accelerator_get_default_mod_mask ()))
+        return FALSE;
+    GtkWidget *column = gtk_widget_get_focus_child (box);
+    if (!column)
+        return FALSE;
+    GtkWidget *divider = key == GDK_KEY_Left ? gtk_widget_get_prev_sibling (column)
+                                            : gtk_widget_get_next_sibling (column);
+    if (!divider)
+        return FALSE;
+    GtkWidget *target = key == GDK_KEY_Left ? gtk_widget_get_prev_sibling (divider)
+                                           : gtk_widget_get_next_sibling (divider);
+    if (GTK_IS_SCROLLED_WINDOW (target))
+    {
+        GtkWidget *list = gtk_scrolled_window_get_child (GTK_SCROLLED_WINDOW (target));
+        GtkSelectionModel *model = gtk_list_view_get_model (GTK_LIST_VIEW (list));
+        if (selected_position (model) == GTK_INVALID_LIST_POSITION && g_list_model_get_n_items (G_LIST_MODEL (model)))
+            gtk_selection_model_select_item (model, 0, TRUE);
+        return gtk_widget_grab_focus (list);
+    }
+    return NAUTILUS_IS_LIST_BASE (target) && gtk_widget_grab_focus (target);
+}
+
+static void
+reveal_last (GtkAdjustment *adjustment, GParamSpec *spec, gpointer data)
+{
+    gtk_adjustment_set_value (adjustment, gtk_adjustment_get_upper (adjustment));
+}
+
+GtkWidget *
+phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean gallery)
+{
+    GtkWidget *root = GTK_WIDGET (base);
+    if (gallery)
+    {
+        GtkScrolledWindow *scroll = GTK_SCROLLED_WINDOW (nautilus_list_base_get_scrolled_window (base));
+        GtkWidget *grid = gtk_scrolled_window_get_child (scroll);
+        gtk_orientable_set_orientation (GTK_ORIENTABLE (grid), GTK_ORIENTATION_HORIZONTAL);
+        gtk_grid_view_set_min_columns (GTK_GRID_VIEW (grid), 1);
+        gtk_grid_view_set_max_columns (GTK_GRID_VIEW (grid), 1);
+        gtk_scrolled_window_set_policy (scroll, GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+        GtkWidget *box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+        GtkWidget *bin = adw_bin_new ();
+        gtk_widget_set_vexpand (bin, TRUE);
+        gtk_widget_set_vexpand (root, FALSE);
+        gtk_widget_set_size_request (root, -1, 150);
+        gtk_box_append (GTK_BOX (box), bin);
+        gtk_box_append (GTK_BOX (box), gtk_separator_new (GTK_ORIENTATION_HORIZONTAL));
+        gtk_box_append (GTK_BOX (box), root);
+        g_signal_connect_object (model, "selection-changed", G_CALLBACK (refresh_preview), bin, 0);
+        g_signal_connect_object (model, "items-changed", G_CALLBACK (items_changed), bin, 0);
+        refresh_preview (model, 0, 0, ADW_BIN (bin));
+        return box;
+    }
+
+    g_object_set_data (G_OBJECT (root), "miller", GINT_TO_POINTER (1));
+    GtkWidget *scroll = gtk_scrolled_window_new ();
+    gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+    GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), box);
+    GtkEventController *keys = gtk_event_controller_key_new ();
+    gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
+    g_signal_connect (keys, "key-pressed", G_CALLBACK (column_key), box);
+    gtk_widget_add_controller (box, keys);
+    gtk_widget_set_size_request (root, 260, -1);
+    gtk_widget_set_hexpand (root, FALSE);
+    gtk_box_append (GTK_BOX (box), root);
+    GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
+    g_signal_connect (adjustment, "notify::upper", G_CALLBACK (reveal_last), NULL);
+    g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), root, 0);
+    update_columns (model, 0, 0, root);
+    return scroll;
+}

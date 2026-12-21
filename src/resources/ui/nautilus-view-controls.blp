@@ -74,6 +74,18 @@ template $NautilusViewControls: Adw.Bin {
         icon-name: "view-list-tree-symbolic";
         tooltip: _("List View with Expandable Folders");
       }
+
+      Adw.Toggle {
+        name: "columns";
+        icon-name: "view-dual-symbolic";
+        tooltip: _("Column View");
+      }
+
+      Adw.Toggle {
+        name: "gallery";
+        icon-name: "image-x-generic-symbolic";
+        tooltip: _("Gallery View");
+      }
     }
 
     MenuButton view_split_button {

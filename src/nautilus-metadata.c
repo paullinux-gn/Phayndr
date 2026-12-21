@@ -6,6 +6,7 @@
 
 #include "nautilus-metadata.h"
 #include "nautilus-file.h"
+#include "nautilus-view-info.h"
 #include <glib.h>
 
 static char *used_metadata_names[] =
@@ -62,6 +63,20 @@ set_folder_metadata (NautilusFile *folder,
 {
     g_object_set_data_full (G_OBJECT (folder), key, g_strdup (value), g_free);
     nautilus_file_set_metadata (folder, key, NAUTILUS_METADATA_STRING, (gpointer) value);
+}
+
+guint
+phayndr_view_id_for_mode (const char *mode)
+{
+    if (g_strcmp0 (mode, "gallery") == 0)
+        return NAUTILUS_VIEW_GALLERY_ID;
+    if (g_strcmp0 (mode, "columns") == 0)
+        return NAUTILUS_VIEW_COLUMNS_ID;
+    if (g_strcmp0 (mode, "grid") == 0)
+        return NAUTILUS_VIEW_GRID_ID;
+    if (g_strcmp0 (mode, "list") == 0 || g_strcmp0 (mode, "tree") == 0)
+        return NAUTILUS_VIEW_LIST_ID;
+    return NAUTILUS_VIEW_INVALID_ID;
 }
 
 const char *

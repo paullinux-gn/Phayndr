@@ -49,5 +49,11 @@ nautilus_image_set_fallback                             (NautilusImage *self,
 NautilusImageStatus
 nautilus_image_get_status                               (NautilusImage *self);
 
+void nautilus_image_set_known_source (NautilusImage *self,
+                                      GFile *source,
+                                      guint64 mtime,
+                                      guint64 size,
+                                      const char *mime_type);
+
 G_END_DECLS
 

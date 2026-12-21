@@ -15,6 +15,7 @@
 #include <config.h>
 
 #include "nautilus-window.h"
+#include "nautilus-metadata.h"
 
 #include <glib/gi18n.h>
 #include <gtk/gtk.h>
@@ -1137,15 +1138,13 @@ nautilus_window_sync_folder_view_mode (NautilusWindow     *window,
                                        GFile              *location,
                                        const char         *mode)
 {
-    gboolean grid;
     guint view_id;
 
     g_return_if_fail (NAUTILUS_IS_WINDOW (window));
     g_return_if_fail (NAUTILUS_IS_WINDOW_SLOT (source_slot));
     g_return_if_fail (G_IS_FILE (location));
 
-    grid = g_str_equal (mode, "grid");
-    view_id = grid ? NAUTILUS_VIEW_GRID_ID : NAUTILUS_VIEW_LIST_ID;
+    view_id = phayndr_view_id_for_mode (mode);
 
     for (GList *l = window->slots; l != NULL; l = l->next)
     {
@@ -1166,7 +1165,7 @@ nautilus_window_sync_folder_view_mode (NautilusWindow     *window,
         }
 
         current_view = nautilus_window_slot_get_current_view (slot);
-        reload_list = !grid && current_view != NULL &&
+        reload_list = view_id == NAUTILUS_VIEW_LIST_ID && current_view != NULL &&
                       nautilus_files_view_get_view_id (current_view) == NAUTILUS_VIEW_LIST_ID;
         gtk_widget_activate_action (GTK_WIDGET (slot), "slot.files-view-mode", "u", view_id);
         if (reload_list)

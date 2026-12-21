@@ -65,3 +65,10 @@ option(
   value: '',
   description: 'Build with specified application ID',
 )
+
+option(
+  'opendoc',
+  type: 'boolean',
+  value: false,
+  description: 'Build the native DOCX/ODT worker (downloads pinned OpenDoc sources and Rust dependencies)',
+)

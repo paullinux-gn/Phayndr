@@ -40,6 +40,8 @@ void               nautilus_hash_queue_remove_head           (NautilusHashQueue 
 
 /* Get the file at the head of the queue without removing or unrefing it. */
 #define nautilus_hash_queue_peek_head(queue) (g_queue_peek_head ((GQueue *) (queue)))
+#define nautilus_hash_queue_peek_tail(queue) (g_queue_peek_tail ((GQueue *) (queue)))
+#define nautilus_hash_queue_peek_nth(queue, n) (g_queue_peek_nth ((GQueue *) (queue), (n)))
 
 #define nautilus_hash_queue_is_empty(queue) (g_queue_is_empty ((GQueue *) (queue)))
 

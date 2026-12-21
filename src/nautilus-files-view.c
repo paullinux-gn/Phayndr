@@ -42,6 +42,7 @@
 #include "nautilus-floating-bar.h"
 #include "nautilus-global-preferences.h"
 #include "nautilus-grid-view.h"
+#include "phayndr-browser.h"
 #include "nautilus-grid-view-captions-dialog.h"
 #include "nautilus-list-view.h"
 #include "nautilus-metadata.h"
@@ -128,6 +129,7 @@ struct _NautilusFilesView
     /* Main components */
     GtkWidget *overlay;
     NautilusListBase *list_base;
+    guint layout_id;
 
     NautilusWindowSlot *slot;
     NautilusDirectory *directory;
@@ -857,6 +859,16 @@ get_selection_internal (NautilusFilesView *self,
     GListModel *model = G_LIST_MODEL (self->model);
     NautilusFileList *selected_files = NULL;
 
+    if (self->layout_id == NAUTILUS_VIEW_COLUMNS_ID)
+    {
+        GtkSelectionModel *column = phayndr_focused_column (GTK_WIDGET (self));
+        if (column)
+        {
+            g_autoptr (GFile) location = phayndr_column_selection (column);
+            return location ? g_list_prepend (NULL, nautilus_file_get (location)) : NULL;
+        }
+    }
+
     selection = gtk_selection_model_get_selection (GTK_SELECTION_MODEL (self->model));
 
     for (gtk_bitset_iter_init_last (&iter, selection, &i);
@@ -1022,7 +1034,7 @@ nautilus_files_view_is_searching (NautilusFilesView *self)
 guint
 nautilus_files_view_get_view_id (NautilusFilesView *self)
 {
-    return nautilus_list_base_get_view_info (self->list_base).view_id;
+    return self->layout_id;
 }
 
 /**
@@ -1737,13 +1749,7 @@ action_preview_selection (GSimpleAction *action,
                           gpointer       user_data)
 {
     NautilusFilesView *self = user_data;
-    g_autolist (NautilusFile) selection = NULL;
-
-    selection = nautilus_files_view_get_selection (self);
-
-    g_autofree gchar *uri = nautilus_file_get_uri (selection->data);
-
-    nautilus_previewer_call_show_file (uri, self->slot, TRUE);
+    phayndr_quick_look (GTK_WIDGET (self), GTK_SELECTION_MODEL (self->model));
 }
 
 static void
@@ -9559,14 +9565,17 @@ create_inner_view (NautilusFilesView *self,
 {
     NautilusMode mode = nautilus_window_slot_get_mode (self->slot);
 
+    self->layout_id = id;
     switch (id)
     {
+        case NAUTILUS_VIEW_GALLERY_ID:
         case NAUTILUS_VIEW_GRID_ID:
         {
             self->list_base = NAUTILUS_LIST_BASE (nautilus_grid_view_new ());
         }
         break;
 
+        case NAUTILUS_VIEW_COLUMNS_ID:
         case NAUTILUS_VIEW_LIST_ID:
         {
             self->list_base = NAUTILUS_LIST_BASE (nautilus_list_view_new ());
@@ -9591,7 +9600,13 @@ create_inner_view (NautilusFilesView *self,
         nautilus_list_base_disable_dnd (self->list_base);
     }
 
-    gtk_overlay_set_child (GTK_OVERLAY (self->overlay), GTK_WIDGET (self->list_base));
+    GtkWidget *content = GTK_WIDGET (self->list_base);
+    if (id == NAUTILUS_VIEW_COLUMNS_ID || id == NAUTILUS_VIEW_GALLERY_ID)
+    {
+        content = phayndr_browser_new (self->list_base, GTK_SELECTION_MODEL (self->model),
+                                       id == NAUTILUS_VIEW_GALLERY_ID);
+    }
+    gtk_overlay_set_child (GTK_OVERLAY (self->overlay), content);
 }
 
 /**

@@ -207,7 +207,9 @@ apply_columns_settings (NautilusListView  *self,
         g_object_get (G_OBJECT (l->data), "name", &name, NULL);
         lowercase = g_ascii_strdown (name, -1);
 
-        if (g_hash_table_lookup (visible_columns_hash, lowercase) != NULL)
+        if (g_object_get_data (G_OBJECT (self), "miller") != NULL
+            ? g_str_equal (lowercase, "name")
+            : g_hash_table_lookup (visible_columns_hash, lowercase) != NULL)
         {
             GtkColumnViewColumn *view_column;
 

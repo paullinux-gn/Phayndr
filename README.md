@@ -11,7 +11,8 @@ Phayndr is a two-pane file manager for GNOME. Browse two folders side by side, k
 
 ## Views and navigation
 
-- Switch among an icon grid, a list, and a list with expandable folders. Each folder remembers its view mode. Use **View Options** to adjust sorting, zoom, columns, captions, and hidden files.
+- Switch among an icon grid, a list, an expandable list, Miller columns and Gallery. Each folder remembers its view mode. Use **View Options** to adjust sorting, zoom, columns, captions, and hidden files.
+- Press **Space** for [Quick Look](docs/quick-look.md). Browse files with the left and right arrow keys and switch between Fit Page and Fit Width for paginated documents.
 - **Per-folder zoom** restores the last icon size when you return to a folder, including after a restart. Grid view has its own saved size, while list and expandable list share one. Folders without a saved size use the default. Press **Ctrl+0** to save the standard size for the current folder and view.
 - Navigate with the segmented folder path or press **Ctrl+L** to enter a location. Path segments also accept file drops, and long paths scroll horizontally.
 - Use **Search Current Folder** or **Search Everywhere** from the content pane’s headerbar. The two buttons sit next to each other.
@@ -35,10 +36,10 @@ In **Preferences → General → Terminal**, enable **Open Terminal Here** and c
 
 ## Build and run from source
 
-Install Meson, Ninja, a C toolchain, Blueprint Compiler, and the development dependencies listed in [meson.build](meson.build), including GTK 4 and libadwaita.
+Install Meson, Ninja, a C toolchain, Blueprint Compiler, and the development dependencies listed in [meson.build](meson.build), including GTK 4, libadwaita, WebKitGTK 6, libarchive, libxml2 and Poppler GLib. The native Office renderer also needs Git, Rust and Cargo.
 
 ```sh
-meson setup build -Dprofile=Phayndr --prefix="$PWD/local"
+meson setup build -Dprofile=Phayndr -Dopendoc=true --prefix="$PWD/local"
 meson compile -C build
 meson install -C build
 XDG_DATA_DIRS="$PWD/local/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" \
@@ -49,17 +50,21 @@ The desktop and Flatpak application ID is `io.github.paullinux_gn.Phayndr`.
 
 ## Install or build a Flatpak
 
-Download the x86-64 Flatpak and its checksum from the [Phayndr 1.9 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.9).
+Download the x86-64 Flatpak and its checksum from the [Phayndr 1.10 release](https://github.com/paullinux-gn/Phayndr/releases/tag/phayndr-v1.10).
 
-Install Flatpak Builder and configure Flathub, then run these commands from the repository root:
+Build the native worker as above on x86-64, install Flatpak Builder and configure Flathub. From the repository root, stage the committed sources with the worker and its licence files.
 
 ```sh
+stage=$(mktemp -d)
+mkdir -p "$stage/source/preview-worker"
+git archive HEAD | tar -x -C "$stage/source"
+cp build/src/phayndr-office build/src/OpenDoc-LICENSE build/src/OpenDoc-NOTICE "$stage/source/preview-worker/"
 flatpak-builder --user --disable-rofiles-fuse --force-clean \
   --install-deps-from=flathub --repo=flatpak-repo build-flatpak \
-  build-aux/flatpak/io.github.paullinux_gn.Phayndr.json
-flatpak build-bundle flatpak-repo Phayndr-1.9-x86_64.flatpak \
+  "$stage/source/build-aux/flatpak/io.github.paullinux_gn.Phayndr.json"
+flatpak build-bundle flatpak-repo Phayndr-1.10-x86_64.flatpak \
   io.github.paullinux_gn.Phayndr stable
-flatpak install --user ./Phayndr-1.9-x86_64.flatpak
+flatpak install --user ./Phayndr-1.10-x86_64.flatpak
 flatpak run io.github.paullinux_gn.Phayndr
 ```
 

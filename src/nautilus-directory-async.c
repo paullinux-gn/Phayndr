@@ -39,6 +39,7 @@ struct ThumbnailInfoState
 
 struct ThumbnailBufState
 {
+    guint slot;
     NautilusDirectory *directory;
     GCancellable *cancellable;
     NautilusFile *file;
@@ -442,15 +443,34 @@ thumbnail_info_cancel (NautilusDirectory *directory)
     }
 }
 
+static const char * const buffer_jobs[] = {
+    "thumbnail buffer 0", "thumbnail buffer 1", "thumbnail buffer 2", "thumbnail buffer 3"
+};
+
+static void
+detach_buffer (ThumbnailBufState *state)
+{
+    NautilusDirectory *directory = state->directory;
+    directory->details->thumbnail_buffers[state->slot] = NULL;
+    async_job_end (directory, buffer_jobs[state->slot]);
+}
+
+static void
+cancel_buffer (ThumbnailBufState *state)
+{
+    detach_buffer (state);
+    state->directory = NULL;
+    g_cancellable_cancel (state->cancellable);
+}
+
 static void
 thumbnail_buf_cancel (NautilusDirectory *directory)
 {
-    if (directory->details->thumbnail_buf_state != NULL)
+    for (guint i = 0; i < G_N_ELEMENTS (buffer_jobs); i++)
     {
-        g_cancellable_cancel (directory->details->thumbnail_buf_state->cancellable);
-        directory->details->thumbnail_buf_state->directory = NULL;
-        directory->details->thumbnail_buf_state = NULL;
-        async_job_end (directory, "thumbnail buffer");
+        ThumbnailBufState *state = directory->details->thumbnail_buffers[i];
+        if (state)
+            cancel_buffer (state);
     }
 }
 
@@ -1555,11 +1575,14 @@ nautilus_async_destroying_file (NautilusFile *file)
         changed = TRUE;
     }
 
-    if (directory->details->thumbnail_buf_state != NULL &&
-        directory->details->thumbnail_buf_state->file == file)
+    for (guint i = 0; i < G_N_ELEMENTS (buffer_jobs); i++)
     {
-        directory->details->thumbnail_buf_state->file = NULL;
-        changed = TRUE;
+        ThumbnailBufState *state = directory->details->thumbnail_buffers[i];
+        if (state && state->file == file)
+        {
+            cancel_buffer (state);
+            changed = TRUE;
+        }
     }
 
     if (directory->details->mount_state != NULL &&
@@ -3204,26 +3227,11 @@ thumbnail_buf_done (NautilusDirectory *directory,
 static void
 thumbnail_buf_stop (NautilusDirectory *directory)
 {
-    NautilusFile *file;
-
-    if (directory->details->thumbnail_buf_state != NULL)
+    for (guint i = 0; i < G_N_ELEMENTS (buffer_jobs); i++)
     {
-        file = directory->details->thumbnail_buf_state->file;
-
-        if (file != NULL)
-        {
-            g_assert (NAUTILUS_IS_FILE (file));
-            g_assert (file->details->directory == directory);
-            if (is_needy (file,
-                          lacks_thumbnail_buf,
-                          NAUTILUS_ATTRIBUTE_THUMBNAIL_BUFFER))
-            {
-                return;
-            }
-        }
-
-        /* The link info is not wanted, so stop it. */
-        thumbnail_buf_cancel (directory);
+        ThumbnailBufState *state = directory->details->thumbnail_buffers[i];
+        if (state && !is_needy (state->file, lacks_thumbnail_buf, NAUTILUS_ATTRIBUTE_THUMBNAIL_BUFFER))
+            cancel_buffer (state);
     }
 }
 
@@ -3268,8 +3276,7 @@ thumbnail_texture_ready_callback (GObject      *source_object,
     time_t mtime = 0;
     g_autoptr (GdkTexture) texture = thumbnail_load_from_stream_finish (res, &mtime, NULL);
 
-    state->directory->details->thumbnail_buf_state = NULL;
-    async_job_end (state->directory, "thumbnail buffer");
+    detach_buffer (state);
 
     thumbnail_got_texture (state->directory, state->file, texture, mtime);
 
@@ -3306,8 +3313,7 @@ thumbnail_file_read_callback (GObject      *source_object,
     {
         g_autoptr (NautilusDirectory) directory = nautilus_directory_ref (state->directory);
 
-        state->directory->details->thumbnail_buf_state = NULL;
-        async_job_end (state->directory, "thumbnail buffer");
+        detach_buffer (state);
 
         thumbnail_got_texture (state->directory, state->file, NULL, 0);
 
@@ -3323,12 +3329,6 @@ thumbnail_buf_start (NautilusDirectory *directory,
     GFile *location;
     ThumbnailBufState *state;
 
-    if (directory->details->thumbnail_buf_state != NULL)
-    {
-        *doing_io = TRUE;
-        return;
-    }
-
     if (!is_needy (file,
                    lacks_thumbnail_buf,
                    NAUTILUS_ATTRIBUTE_THUMBNAIL_BUFFER))
@@ -3337,7 +3337,16 @@ thumbnail_buf_start (NautilusDirectory *directory,
     }
     *doing_io = TRUE;
 
-    if (!async_job_start (directory, "thumbnail buffer"))
+    guint slot = G_N_ELEMENTS (buffer_jobs);
+    for (guint i = 0; i < G_N_ELEMENTS (buffer_jobs); i++)
+    {
+        ThumbnailBufState *active = directory->details->thumbnail_buffers[i];
+        if (active && active->file == file)
+            return;
+        if (!active)
+            slot = i;
+    }
+    if (slot == G_N_ELEMENTS (buffer_jobs) || !async_job_start (directory, buffer_jobs[slot]))
     {
         return;
     }
@@ -3349,7 +3358,8 @@ thumbnail_buf_start (NautilusDirectory *directory,
 
     location = g_file_new_for_path (file->details->thumbnail_path);
 
-    directory->details->thumbnail_buf_state = state;
+    state->slot = slot;
+    directory->details->thumbnail_buffers[slot] = state;
 
     g_file_read_async (location,
                        G_PRIORITY_DEFAULT,
@@ -3909,6 +3919,20 @@ start_or_stop_io (NautilusDirectory *directory)
         filesystem_info_start (directory, file, &doing_io);
         thumbnail_buf_start (directory, file, &doing_io);
 
+        /* Keep the queue head until its attributes are ready. Start a bounded
+         * lookahead without moving files past other pending attribute work. */
+        if (doing_io)
+        {
+            for (guint i = 1; i < G_N_ELEMENTS (buffer_jobs); i++)
+            {
+                NautilusFile *next = nautilus_hash_queue_peek_nth (directory->details->low_priority_queue, i);
+                if (!next)
+                    break;
+                gboolean pending = FALSE;
+                thumbnail_buf_start (directory, next, &pending);
+            }
+        }
+
         if (doing_io)
         {
             return;
@@ -4053,10 +4077,11 @@ static void
 cancel_thumbnail_buf_for_file (NautilusDirectory *directory,
                                NautilusFile      *file)
 {
-    if (directory->details->thumbnail_buf_state != NULL &&
-        directory->details->thumbnail_buf_state->file == file)
+    for (guint i = 0; i < G_N_ELEMENTS (buffer_jobs); i++)
     {
-        thumbnail_buf_cancel (directory);
+        ThumbnailBufState *state = directory->details->thumbnail_buffers[i];
+        if (state && state->file == file)
+            cancel_buffer (state);
     }
 }
 

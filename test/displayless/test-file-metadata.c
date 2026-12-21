@@ -3,6 +3,7 @@
 #include <nautilus-file.h>
 #include <nautilus-file-utilities.h>
 #include <nautilus-metadata.h>
+#include <nautilus-view-info.h>
 
 static const char *TEST_FILE = "file:///etc/passwd";
 static const char *KEY_BOOL = NAUTILUS_METADATA_KEY_ICON_VIEW_SORT_REVERSED;
@@ -54,6 +55,13 @@ test_folder_view_modes (void)
     g_assert_cmpstr (nautilus_file_get_metadata (pictures, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE),
                      ==, "grid");
     g_assert_cmpstr (phayndr_folder_get_view_mode (documents), ==, "tree");
+
+    phayndr_folder_set_view_mode (pictures, "gallery");
+    phayndr_folder_set_view_mode (documents, "columns");
+    g_assert_cmpuint (phayndr_view_id_for_mode (phayndr_folder_get_view_mode (pictures)), ==, NAUTILUS_VIEW_GALLERY_ID);
+    g_assert_cmpuint (phayndr_view_id_for_mode (phayndr_folder_get_view_mode (documents)), ==, NAUTILUS_VIEW_COLUMNS_ID);
+    g_assert_cmpuint (phayndr_view_id_for_mode (NULL), ==, NAUTILUS_VIEW_INVALID_ID);
+    g_assert_cmpuint (phayndr_view_id_for_mode ("tree"), ==, NAUTILUS_VIEW_LIST_ID);
 }
 
 static void

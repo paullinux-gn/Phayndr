@@ -3,6 +3,7 @@ tracker_sandbox = find_program('localsearch')
 tests = {
   'test-bookmarks': {},
   'test-phayndr-blur-css': {},
+  'test-phayndr-document': {},
   'test-directory': {},
   'test-file': {},
   'test-file-metadata': {},

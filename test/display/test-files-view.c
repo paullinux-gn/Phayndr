@@ -16,6 +16,7 @@
 #include <nautilus-files-view.h>
 #include <nautilus-global-preferences.h>
 #include <nautilus-list-base.h>
+#include <nautilus-metadata.h>
 #include <nautilus-resources.h>
 #include <nautilus-query.h>
 #include <nautilus-tag-manager.h>
@@ -147,6 +148,11 @@ run_view_zoom_testcase (GSettings   *view_setting,
     NautilusViewInfo view_info = nautilus_list_base_get_view_info (list_base);
     const guint file_count = 10;
 
+    g_assert_cmpuint (nautilus_files_view_get_view_id (files_view), ==, view_id);
+    g_autoptr (NautilusFile) folder = nautilus_file_get (tmp_location);
+    const char *key = view_info.view_id == NAUTILUS_VIEW_GRID_ID
+                      ? NAUTILUS_METADATA_KEY_PHAYNDR_GRID_ZOOM
+                      : NAUTILUS_METADATA_KEY_PHAYNDR_LIST_ZOOM;
     create_multiple_files ("zoom_test", file_count);
 
     nautilus_files_view_set_location (files_view, tmp_location);
@@ -165,9 +171,10 @@ run_view_zoom_testcase (GSettings   *view_setting,
         g_assert_true (g_action_get_enabled (action_zoom_out));
     }
     g_assert_true (g_action_get_enabled (action_zoom_standard));
-    g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key),
-                     ==,
-                     view_info.zoom_level_max);
+    g_assert_cmpint (nautilus_list_base_get_zoom_level (list_base), ==, view_info.zoom_level_max);
+    g_assert_cmpint (phayndr_folder_get_zoom_level (folder, key, view_info.zoom_level_min,
+                                                   view_info.zoom_level_max, -1), ==, view_info.zoom_level_max);
+    g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key), ==, default_zoom_level);
 
     /* Zoom out until we reach the max (action becomes disabled) */
     while (g_action_get_enabled (action_zoom_out))
@@ -176,18 +183,20 @@ run_view_zoom_testcase (GSettings   *view_setting,
         g_assert_true (g_action_get_enabled (action_zoom_in));
     }
     g_assert_true (g_action_get_enabled (action_zoom_standard));
-    g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key),
-                     ==,
-                     view_info.zoom_level_min);
+    g_assert_cmpint (nautilus_list_base_get_zoom_level (list_base), ==, view_info.zoom_level_min);
+    g_assert_cmpint (phayndr_folder_get_zoom_level (folder, key, view_info.zoom_level_min,
+                                                   view_info.zoom_level_max, -1), ==, view_info.zoom_level_min);
+    g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key), ==, default_zoom_level);
 
     /* Now set to standard and ensure the standard action becomes disabled */
     gtk_widget_activate_action (GTK_WIDGET (files_view), "view.zoom-standard", NULL);
     g_assert_true (g_action_get_enabled (action_zoom_in));
     g_assert_true (g_action_get_enabled (action_zoom_out));
     g_assert_false (g_action_get_enabled (action_zoom_standard));
-    g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key),
-                     ==,
-                     view_info.zoom_level_standard);
+    g_assert_cmpint (nautilus_list_base_get_zoom_level (list_base), ==, view_info.zoom_level_standard);
+    g_assert_cmpint (phayndr_folder_get_zoom_level (folder, key, view_info.zoom_level_min,
+                                                   view_info.zoom_level_max, -1), ==, view_info.zoom_level_standard);
+    g_assert_cmpint (g_settings_get_enum (view_setting, zoom_setting_key), ==, default_zoom_level);
 
     test_clear_tmp_dir ();
 }
@@ -214,6 +223,18 @@ test_zoom_actions (void)
             NAUTILUS_PREFERENCES_ICON_VIEW_DEFAULT_ZOOM_LEVEL,
             NAUTILUS_GRID_ZOOM_LEVEL_MEDIUM,
             NAUTILUS_VIEW_GRID_ID,
+        },
+        {
+            nautilus_list_view_preferences,
+            NAUTILUS_PREFERENCES_LIST_VIEW_DEFAULT_ZOOM_LEVEL,
+            NAUTILUS_LIST_ZOOM_LEVEL_MEDIUM,
+            NAUTILUS_VIEW_COLUMNS_ID,
+        },
+        {
+            nautilus_icon_view_preferences,
+            NAUTILUS_PREFERENCES_ICON_VIEW_DEFAULT_ZOOM_LEVEL,
+            NAUTILUS_GRID_ZOOM_LEVEL_MEDIUM,
+            NAUTILUS_VIEW_GALLERY_ID,
         },
     };
 

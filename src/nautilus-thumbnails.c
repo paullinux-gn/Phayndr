@@ -573,12 +573,15 @@ thumbnail_enqueue (NautilusThumbnailInfo     *info,
         g_ptr_array_add (info->callbacks, cb_data);
         nautilus_hash_queue_enqueue (thumbnails_to_make, info->image_uri, info);
 
+        /* Prioritize the newest requests when scrolling. */
+        nautilus_hash_queue_move_existing_to_head (thumbnails_to_make, info->image_uri);
+
         /* If we didn't schedule the thumbnail function to start on idle, do
          *  that now. We don't want to start it until all the other work is
          *  done, so the GUI will be updated as quickly as possible. */
         if (thumbnail_thread_starter_id == 0)
         {
-            thumbnail_thread_starter_id = g_idle_add_full (G_PRIORITY_LOW, thumbnail_starter_cb, NULL, NULL);
+            thumbnail_thread_starter_id = g_idle_add (thumbnail_starter_cb, NULL);
         }
     }
     else
@@ -781,7 +784,11 @@ thumbnail_starter_cb (gpointer data)
     while (ignored_thumbnails < nautilus_hash_queue_get_length (thumbnails_to_make) &&
            running_threads < max_threads)
     {
-        info = nautilus_hash_queue_peek_head (thumbnails_to_make);
+        /* Regularly service older requests during continuous scrolling. */
+        static guint dispatches;
+        info = (++dispatches % 4 == 0 && ignored_thumbnails == 0)
+               ? nautilus_hash_queue_peek_tail (thumbnails_to_make)
+               : nautilus_hash_queue_peek_head (thumbnails_to_make);
         nautilus_hash_queue_remove (thumbnails_to_make, info->image_uri);
 
         handle_cancelled_callbacks (info);

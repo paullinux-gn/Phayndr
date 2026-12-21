@@ -36,6 +36,7 @@
 
 guint nautilus_metadata_get_id (const char *metadata);
 
+guint phayndr_view_id_for_mode (const char *mode);
 const char *phayndr_folder_get_view_mode (NautilusFile *folder);
 void phayndr_folder_set_view_mode (NautilusFile *folder, const char *mode);
 

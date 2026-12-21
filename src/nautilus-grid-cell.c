@@ -76,7 +76,10 @@ update_icon (NautilusGridCell *self)
     {
         g_autoptr (GFile) location = nautilus_file_get_location (file);
 
-        nautilus_image_set_source (NAUTILUS_IMAGE (self->icon), location);
+        nautilus_image_set_known_source (NAUTILUS_IMAGE (self->icon), location,
+                                         nautilus_file_get_mtime (file),
+                                         nautilus_file_get_size (file),
+                                         nautilus_file_get_mime_type (file));
     }
 
     if (nautilus_file_is_hidden_file (file))
