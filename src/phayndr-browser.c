@@ -710,7 +710,7 @@ miller_schedule_fit (GtkWidget *column)
     if (g_object_get_data (G_OBJECT (column), "miller-fit-pending"))
         return;
     g_object_set_data (G_OBJECT (column), "miller-fit-pending", GINT_TO_POINTER (1));
-    g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, miller_fit_idle, g_object_ref (column), g_object_unref);
+    g_idle_add_full (G_PRIORITY_HIGH_IDLE, miller_fit_idle, g_object_ref (column), g_object_unref);
 }
 
 static void
@@ -789,7 +789,7 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     if (fit_model)
     {
         g_signal_connect_object (fit_model, "items-changed", G_CALLBACK (miller_model_changed), column, 0);
-        miller_schedule_fit (column);
+        miller_fit_column (column);
     }
 }
 
