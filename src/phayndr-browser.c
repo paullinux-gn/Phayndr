@@ -615,6 +615,7 @@ directory_column (GFile *file, NautilusListBase *base)
     gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (column), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (column), list);
     g_signal_connect_object (selection, "selection-changed", G_CALLBACK (update_columns), column, 0);
+    g_object_set_data_full (G_OBJECT (column), "miller-uri", g_file_get_uri (file), g_free);
     g_object_set_data_full (G_OBJECT (column), "miller-directory", g_object_ref (dir), g_object_unref);
     g_object_set_data_full (G_OBJECT (column), "miller-fit-model", g_object_ref (selection), g_object_unref);
     return column;
@@ -650,39 +651,66 @@ miller_resize_end (GtkGestureDrag *drag, double dx, double dy, GtkWidget *column
     miller_save_width (column, width);
 }
 
+typedef struct {
+    gint64 start;
+    double from;
+    double target;
+} MillerReveal;
+
 static gboolean
 miller_reveal_tick (GtkWidget *widget, GdkFrameClock *clock, gpointer data)
 {
+    MillerReveal *animation = data;
     GtkWidget *box = gtk_widget_get_parent (widget);
     GtkWidget *handle = gtk_widget_get_next_sibling (widget);
-    if (!box || !handle || gtk_widget_get_next_sibling (handle))
+    GtkWidget *scroll = box ? gtk_widget_get_ancestor (box, GTK_TYPE_SCROLLED_WINDOW) : NULL;
+    if (!scroll || !handle || gtk_widget_get_next_sibling (handle))
+        goto done;
+    GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
+    double target = MAX (gtk_adjustment_get_lower (adjustment),
+                         gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment));
+    gint64 now = gdk_frame_clock_get_frame_time (clock);
+    if (!animation->start || animation->target != target)
     {
-        g_object_set_data (G_OBJECT (widget), "miller-reveal-frames", NULL);
-        return G_SOURCE_REMOVE;
+        animation->start = now;
+        animation->from = gtk_adjustment_get_value (adjustment);
+        animation->target = target;
     }
-    GtkWidget *scroll = gtk_widget_get_ancestor (box, GTK_TYPE_SCROLLED_WINDOW);
-    if (scroll)
-    {
-        GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
-        gtk_adjustment_set_value (adjustment, MAX (gtk_adjustment_get_lower (adjustment),
-                                                   gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment)));
-    }
-    guint frames = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (widget), "miller-reveal-frames"));
-    if (frames > 1)
-    {
-        g_object_set_data (G_OBJECT (widget), "miller-reveal-frames", GUINT_TO_POINTER (frames - 1));
+    gboolean enabled = TRUE;
+    g_object_get (gtk_widget_get_settings (widget), "gtk-enable-animations", &enabled, NULL);
+    double t = enabled ? CLAMP ((now - animation->start) / 140000.0, 0.0, 1.0) : 1.0;
+    double remaining = 1.0 - t;
+    gtk_adjustment_set_value (adjustment, animation->from +
+                              (target - animation->from) * (1.0 - remaining * remaining * remaining));
+    if (t < 1.0)
         return G_SOURCE_CONTINUE;
-    }
-    g_object_set_data (G_OBJECT (widget), "miller-reveal-frames", NULL);
+done:
+    g_object_set_data (G_OBJECT (widget), "miller-reveal-active", NULL);
     return G_SOURCE_REMOVE;
 }
 
 static void
 miller_request_reveal (GtkWidget *column)
 {
-    if (!g_object_get_data (G_OBJECT (column), "miller-reveal-frames"))
-        gtk_widget_add_tick_callback (column, miller_reveal_tick, NULL, NULL);
-    g_object_set_data (G_OBJECT (column), "miller-reveal-frames", GUINT_TO_POINTER (4));
+    if (!g_object_get_data (G_OBJECT (column), "miller-reveal-active"))
+    {
+        g_object_set_data (G_OBJECT (column), "miller-reveal-active", GINT_TO_POINTER (1));
+        gtk_widget_add_tick_callback (column, miller_reveal_tick,
+                                      g_new0 (MillerReveal, 1), g_free);
+    }
+}
+
+static GHashTable *
+miller_width_cache (GtkWidget *box)
+{
+    GHashTable *cache = g_object_get_data (G_OBJECT (box), "miller-width-cache");
+    if (!cache)
+    {
+        cache = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
+        g_object_set_data_full (G_OBJECT (box), "miller-width-cache", cache,
+                                (GDestroyNotify) g_hash_table_unref);
+    }
+    return cache;
 }
 
 /* Measure in bounded main-loop batches: Pango and GTK stay on the UI thread. */
@@ -750,7 +778,9 @@ miller_fit_column (GtkWidget *column)
         if (g_get_monotonic_time () >= deadline)
             break;
     }
+    GtkDirectoryList *loading_directory = g_object_get_data (G_OBJECT (column), "miller-directory");
     gboolean complete = state->position >= count || state->width >= 1600;
+    gboolean settled = complete && (!loading_directory || !gtk_directory_list_is_loading (loading_directory));
     int width = CLAMP (state->width, 160, 1600);
     GtkWidget *box = gtk_widget_get_parent (column);
     GtkWidget *scroll = box ? gtk_widget_get_ancestor (box, GTK_TYPE_SCROLLED_WINDOW) : NULL;
@@ -758,10 +788,19 @@ miller_fit_column (GtkWidget *column)
         width = MIN (width, gtk_widget_get_width (scroll) - 7);
     int current_width;
     gtk_widget_get_size_request (column, &current_width, NULL);
-    if ((complete || width > current_width) && current_width != width)
+    if ((settled || width > current_width) && current_width != width)
     {
         gtk_widget_set_size_request (column, width, -1);
         miller_request_reveal (column);
+    }
+    GtkDirectoryList *directory = g_object_get_data (G_OBJECT (column), "miller-directory");
+    const char *uri = g_object_get_data (G_OBJECT (column), "miller-uri");
+    if (complete && box && uri && directory && !gtk_directory_list_is_loading (directory))
+    {
+        GHashTable *cache = miller_width_cache (box);
+        if (g_hash_table_size (cache) >= 512)
+            g_hash_table_remove_all (cache);
+        g_hash_table_replace (cache, g_strdup (uri), GINT_TO_POINTER (CLAMP (state->width, 160, 1600)));
     }
     if (!complete)
         miller_schedule_fit (column);
@@ -875,6 +914,13 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     if (!g_object_get_data (G_OBJECT (column), "miller-fit-model") &&
         g_variant_lookup (widths, key, "i", &saved))
         width = CLAMP (saved, 160, 1600);
+    const char *uri = g_object_get_data (G_OBJECT (column), "miller-uri");
+    if (uri)
+    {
+        int cached = GPOINTER_TO_INT (g_hash_table_lookup (miller_width_cache (box), uri));
+        if (cached)
+            width = cached;
+    }
     gtk_widget_set_size_request (column, width, -1);
     gtk_widget_set_hexpand (column, FALSE);
     gtk_widget_set_halign (column, GTK_ALIGN_FILL);
@@ -957,10 +1003,11 @@ column_key (GtkEventControllerKey *keys, guint key, guint code, GdkModifierType 
 static void
 reveal_last (GtkAdjustment *adjustment, GParamSpec *spec, gpointer data)
 {
-    gtk_adjustment_set_value (adjustment,
-                              MAX (gtk_adjustment_get_lower (adjustment),
-                                   gtk_adjustment_get_upper (adjustment) -
-                                   gtk_adjustment_get_page_size (adjustment)));
+    GtkWidget *box = data;
+    GtkWidget *handle = gtk_widget_get_last_child (box);
+    GtkWidget *column = handle ? gtk_widget_get_prev_sibling (handle) : NULL;
+    if (column)
+        miller_request_reveal (column);
 }
 
 GtkWidget *
@@ -1025,8 +1072,8 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     g_object_set_data_full (G_OBJECT (first), "miller-fit-model", g_object_ref (model), g_object_unref);
     miller_append_column (box, first, 260);
     GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
-    g_signal_connect (adjustment, "notify::upper", G_CALLBACK (reveal_last), NULL);
-    g_signal_connect (adjustment, "notify::page-size", G_CALLBACK (reveal_last), NULL);
+    g_signal_connect_object (adjustment, "notify::upper", G_CALLBACK (reveal_last), box, 0);
+    g_signal_connect_object (adjustment, "notify::page-size", G_CALLBACK (reveal_last), box, 0);
     g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), first, 0);
     update_columns (model, 0, 0, first);
     return wrapper;
