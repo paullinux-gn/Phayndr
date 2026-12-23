@@ -594,6 +594,53 @@ directory_column (GFile *file, NautilusListBase *base)
     return column;
 }
 
+/* Keep the handle outside the column so it never intercepts file selection. */
+static void
+miller_resize_begin (GtkGestureDrag *drag, double x, double y, GtkWidget *column)
+{
+    double surface_x = 0, surface_y = 0;
+    GdkEvent *event = gtk_event_controller_get_current_event (GTK_EVENT_CONTROLLER (drag));
+    if (event)
+        gdk_event_get_position (event, &surface_x, &surface_y);
+    g_object_set_data (G_OBJECT (drag), "initial-x", GINT_TO_POINTER ((int) surface_x));
+    g_object_set_data (G_OBJECT (drag), "initial-width",
+                       GINT_TO_POINTER (gtk_widget_get_width (column)));
+    gtk_gesture_set_state (GTK_GESTURE (drag), GTK_EVENT_SEQUENCE_CLAIMED);
+}
+
+static void
+miller_resize_update (GtkGestureDrag *drag, double dx, double dy, GtkWidget *column)
+{
+    double x = 0, y = 0;
+    GdkEvent *event = gtk_event_controller_get_current_event (GTK_EVENT_CONTROLLER (drag));
+    if (!event || !gdk_event_get_position (event, &x, &y))
+        return;
+    int initial = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (drag), "initial-width"));
+    int start = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (drag), "initial-x"));
+    int direction = gtk_widget_get_direction (column) == GTK_TEXT_DIR_RTL ? -1 : 1;
+    gtk_widget_set_size_request (column, CLAMP (initial + direction * ((int) x - start), 160, 1600), -1);
+}
+
+static void
+miller_append_column (GtkWidget *box, GtkWidget *column, int width)
+{
+    GtkWidget *handle = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+    GtkWidget *line = gtk_separator_new (GTK_ORIENTATION_VERTICAL);
+    gtk_widget_set_size_request (handle, 7, -1);
+    gtk_widget_set_halign (line, GTK_ALIGN_CENTER);
+    gtk_widget_set_hexpand (line, TRUE);
+    gtk_box_append (GTK_BOX (handle), line);
+    gtk_widget_set_cursor_from_name (handle, "col-resize");
+    GtkGesture *drag = gtk_gesture_drag_new ();
+    g_signal_connect_object (drag, "drag-begin", G_CALLBACK (miller_resize_begin), column, 0);
+    g_signal_connect_object (drag, "drag-update", G_CALLBACK (miller_resize_update), column, 0);
+    gtk_widget_add_controller (handle, GTK_EVENT_CONTROLLER (drag));
+    gtk_widget_set_size_request (column, width, -1);
+    gtk_widget_set_hexpand (column, FALSE);
+    gtk_box_append (GTK_BOX (box), column);
+    gtk_box_append (GTK_BOX (box), handle);
+}
+
 static void
 update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *column)
 {
@@ -601,7 +648,10 @@ update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *col
     if (!GTK_IS_BOX (box))
         return;
     GtkWidget *next;
-    while ((next = gtk_widget_get_next_sibling (column)))
+    GtkWidget *handle = gtk_widget_get_next_sibling (column);
+    if (!handle)
+        return;
+    while ((next = gtk_widget_get_next_sibling (handle)))
         gtk_box_remove (GTK_BOX (box), next);
 
     guint index = selected_position (model);
@@ -622,9 +672,7 @@ update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *col
 
     NautilusListBase *base = NAUTILUS_LIST_BASE (gtk_widget_get_first_child (box));
     next = folder ? directory_column (file, base) : preview_new (file);
-    gtk_widget_set_size_request (next, folder ? 250 : 290, -1);
-    gtk_box_append (GTK_BOX (box), gtk_separator_new (GTK_ORIENTATION_VERTICAL));
-    gtk_box_append (GTK_BOX (box), next);
+    miller_append_column (box, next, folder ? 250 : 290);
 }
 
 static gboolean
@@ -645,6 +693,8 @@ column_key (GtkEventControllerKey *keys, guint key, guint code, GdkModifierType 
     if (GTK_IS_SCROLLED_WINDOW (target))
     {
         GtkWidget *list = gtk_scrolled_window_get_child (GTK_SCROLLED_WINDOW (target));
+        if (!GTK_IS_LIST_VIEW (list))
+            return FALSE;
         GtkSelectionModel *model = gtk_list_view_get_model (GTK_LIST_VIEW (list));
         if (selected_position (model) == GTK_INVALID_LIST_POSITION && g_list_model_get_n_items (G_LIST_MODEL (model)))
             gtk_selection_model_select_item (model, 0, TRUE);
@@ -696,9 +746,7 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
     g_signal_connect (keys, "key-pressed", G_CALLBACK (column_key), box);
     gtk_widget_add_controller (box, keys);
-    gtk_widget_set_size_request (root, 260, -1);
-    gtk_widget_set_hexpand (root, FALSE);
-    gtk_box_append (GTK_BOX (box), root);
+    miller_append_column (box, root, 260);
     GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
     g_signal_connect (adjustment, "notify::upper", G_CALLBACK (reveal_last), NULL);
     g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), root, 0);
