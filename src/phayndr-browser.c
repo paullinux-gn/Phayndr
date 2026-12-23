@@ -650,11 +650,8 @@ miller_resize_end (GtkGestureDrag *drag, double dx, double dy, GtkWidget *column
 }
 
 static void
-miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *column)
+miller_fit_column (GtkWidget *column)
 {
-    if (presses != 2)
-        return;
-    gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
     GListModel *model = g_object_get_data (G_OBJECT (column), "miller-fit-model");
     int width = 290;
     if (model)
@@ -686,7 +683,40 @@ miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *
     width = CLAMP (width, 160, 1600);
     gtk_widget_set_size_request (column, width, -1);
     gtk_widget_queue_resize (column);
-    miller_save_width (column, width);
+}
+
+static void
+miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *column)
+{
+    if (presses != 2)
+        return;
+    gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
+    miller_fit_column (column);
+}
+
+static gboolean
+miller_fit_idle (gpointer data)
+{
+    GtkWidget *column = data;
+    g_object_set_data (G_OBJECT (column), "miller-fit-pending", NULL);
+    if (gtk_widget_get_parent (column))
+        miller_fit_column (column);
+    return G_SOURCE_REMOVE;
+}
+
+static void
+miller_schedule_fit (GtkWidget *column)
+{
+    if (g_object_get_data (G_OBJECT (column), "miller-fit-pending"))
+        return;
+    g_object_set_data (G_OBJECT (column), "miller-fit-pending", GINT_TO_POINTER (1));
+    g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, miller_fit_idle, g_object_ref (column), g_object_unref);
+}
+
+static void
+miller_model_changed (GListModel *model, guint position, guint removed, guint added, GtkWidget *column)
+{
+    miller_schedule_fit (column);
 }
 
 /* Keep the handle outside the column so it never intercepts file selection. */
@@ -747,13 +777,20 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     g_object_set_data_full (G_OBJECT (column), "miller-width-key", key, g_free);
     g_autoptr (GVariant) widths = g_settings_get_value (nautilus_preferences, "miller-column-widths");
     int saved;
-    if (g_variant_lookup (widths, key, "i", &saved))
+    if (!g_object_get_data (G_OBJECT (column), "miller-fit-model") &&
+        g_variant_lookup (widths, key, "i", &saved))
         width = CLAMP (saved, 160, 1600);
     gtk_widget_set_size_request (column, width, -1);
     gtk_widget_set_hexpand (column, FALSE);
     gtk_widget_set_halign (column, GTK_ALIGN_FILL);
     gtk_box_append (GTK_BOX (box), column);
     gtk_box_append (GTK_BOX (box), handle);
+    GListModel *fit_model = g_object_get_data (G_OBJECT (column), "miller-fit-model");
+    if (fit_model)
+    {
+        g_signal_connect_object (fit_model, "items-changed", G_CALLBACK (miller_model_changed), column, 0);
+        miller_schedule_fit (column);
+    }
 }
 
 static void
