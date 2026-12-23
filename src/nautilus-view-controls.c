@@ -68,9 +68,11 @@ update_view_buttons (NautilusViewControls *self)
                          view_id == NAUTILUS_VIEW_GALLERY_ID ||
                          view_id == NAUTILUS_VIEW_GRID_ID || view_id == NAUTILUS_VIEW_LIST_ID;
 
+    GtkRoot *root = self->window_slot ? gtk_widget_get_root (GTK_WIDGET (self->window_slot)) : NULL;
+    gboolean duopane = root && g_object_get_data (G_OBJECT (root), "phayndr-duopane");
     self->updating_buttons = TRUE;
     adw_toggle_set_enabled (adw_toggle_group_get_toggle_by_name (self->view_toggle_group, "columns"),
-                            self->window_slot && nautilus_window_slot_get_mode (self->window_slot) == NAUTILUS_MODE_BROWSE);
+                            self->window_slot && !duopane && nautilus_window_slot_get_mode (self->window_slot) == NAUTILUS_MODE_BROWSE);
     gtk_widget_set_sensitive (GTK_WIDGET (self->view_toggle_group), available);
     adw_toggle_group_set_active_name (self->view_toggle_group,
                                       view_id == NAUTILUS_VIEW_COLUMNS_ID ? "columns" :
@@ -104,6 +106,13 @@ on_view_button_toggled (AdwToggleGroup       *group,
         return;
     }
     guint id = phayndr_view_id_for_mode (mode);
+    GtkRoot *root = gtk_widget_get_root (GTK_WIDGET (self->window_slot));
+    if (id == NAUTILUS_VIEW_COLUMNS_ID && root &&
+        g_object_get_data (G_OBJECT (root), "phayndr-duopane"))
+    {
+        update_view_buttons (self);
+        return;
+    }
     GFile *location = nautilus_window_slot_get_location (self->window_slot);
     if (location == NULL)
     {
