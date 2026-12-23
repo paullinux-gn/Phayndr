@@ -602,10 +602,19 @@ miller_save_width (GtkWidget *column, int width)
     if (!key)
         return;
     g_autoptr (GVariant) widths = g_settings_get_value (nautilus_preferences, "miller-column-widths");
-    GVariantDict dict;
-    g_variant_dict_init (&dict, widths);
-    g_variant_dict_insert (&dict, key, "i", width);
-    g_settings_set_value (nautilus_preferences, "miller-column-widths", g_variant_dict_end (&dict));
+    GVariantBuilder builder;
+    GVariantIter iter;
+    const char *old_key;
+    gint32 old_width;
+    g_variant_builder_init (&builder, G_VARIANT_TYPE ("a{si}"));
+    g_variant_iter_init (&iter, widths);
+    while (g_variant_iter_next (&iter, "{&si}", &old_key, &old_width))
+    {
+        if (g_strcmp0 (old_key, key) != 0)
+            g_variant_builder_add (&builder, "{si}", old_key, old_width);
+    }
+    g_variant_builder_add (&builder, "{si}", key, width);
+    g_settings_set_value (nautilus_preferences, "miller-column-widths", g_variant_builder_end (&builder));
 }
 
 static void
