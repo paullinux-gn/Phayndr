@@ -630,6 +630,7 @@ miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *
 {
     if (presses != 2)
         return;
+    gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
     GListModel *model = g_object_get_data (G_OBJECT (column), "miller-fit-model");
     int width = 290;
     if (model)
@@ -660,6 +661,7 @@ miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *
     }
     width = CLAMP (width, 160, 1600);
     gtk_widget_set_size_request (column, width, -1);
+    gtk_widget_queue_resize (column);
     miller_save_width (column, width);
 }
 
@@ -712,7 +714,8 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     GtkGesture *click = gtk_gesture_click_new ();
     g_signal_connect_object (click, "pressed", G_CALLBACK (miller_fit), column, 0);
     gtk_widget_add_controller (handle, GTK_EVENT_CONTROLLER (click));
-    gtk_gesture_group (drag, click);
+    /* Let the click controller recognize double clicks independently. */
+    gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (click), GTK_PHASE_CAPTURE);
     guint depth = 0;
     for (GtkWidget *child = gtk_widget_get_first_child (box); child; child = gtk_widget_get_next_sibling (child))
         depth++;
