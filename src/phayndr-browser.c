@@ -697,7 +697,11 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     GtkWidget *line = gtk_separator_new (GTK_ORIENTATION_VERTICAL);
     gtk_widget_set_size_request (handle, 7, -1);
     gtk_widget_set_halign (line, GTK_ALIGN_CENTER);
-    gtk_widget_set_hexpand (line, TRUE);
+    gtk_widget_set_hexpand (line, FALSE);
+    gtk_widget_set_hexpand (handle, FALSE);
+    gtk_widget_set_halign (handle, GTK_ALIGN_FILL);
+    gtk_widget_set_valign (line, GTK_ALIGN_FILL);
+    gtk_widget_set_size_request (line, 1, -1);
     gtk_box_append (GTK_BOX (handle), line);
     gtk_widget_set_cursor_from_name (handle, "col-resize");
     GtkGesture *drag = gtk_gesture_drag_new ();
@@ -720,6 +724,7 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
         width = CLAMP (saved, 160, 1600);
     gtk_widget_set_size_request (column, width, -1);
     gtk_widget_set_hexpand (column, FALSE);
+    gtk_widget_set_halign (column, GTK_ALIGN_FILL);
     gtk_box_append (GTK_BOX (box), column);
     gtk_box_append (GTK_BOX (box), handle);
 }
@@ -824,6 +829,8 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     GtkWidget *scroll = gtk_scrolled_window_new ();
     gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (scroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
     GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_halign (box, GTK_ALIGN_START);
+    gtk_widget_set_hexpand (box, FALSE);
     gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (scroll), box);
     GtkEventController *keys = gtk_event_controller_key_new ();
     gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
