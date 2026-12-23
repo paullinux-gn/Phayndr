@@ -3096,4 +3096,5 @@ nautilus_window_slot_apply_duopane (NautilusWindowSlot *self, gboolean enabled)
         if (nautilus_files_view_get_view_id (self->content_view) == NAUTILUS_VIEW_LIST_ID)
             nautilus_window_slot_set_view_id (self, NAUTILUS_VIEW_COLUMNS_ID);
     }
+    g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_TOOLTIP]);
 }
