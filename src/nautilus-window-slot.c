@@ -230,11 +230,21 @@ nautilus_window_slot_get_navigation_state (NautilusWindowSlot *self)
     return data;
 }
 
+static gboolean
+slot_in_duopane (NautilusWindowSlot *self)
+{
+    GtkRoot *root = gtk_widget_get_root (GTK_WIDGET (self));
+    return root && g_object_get_data (G_OBJECT (root), "phayndr-duopane");
+}
+
 static void
 nautilus_window_slot_set_view_id (NautilusWindowSlot *self,
                                   guint               view_id)
 {
     g_return_if_fail (NAUTILUS_IS_FILES_VIEW (self->content_view));
+
+    if (view_id == NAUTILUS_VIEW_COLUMNS_ID && slot_in_duopane (self))
+        view_id = NAUTILUS_VIEW_LIST_ID;
 
     if (nautilus_files_view_get_view_id (self->content_view) == view_id)
     {
@@ -278,7 +288,7 @@ nautilus_window_slot_get_view_id_for_location (NautilusWindowSlot *self,
 
     guint id = phayndr_view_id_for_mode (mode);
     /* Child columns browse independent directories outside chooser filters. */
-    if (id == NAUTILUS_VIEW_COLUMNS_ID && self->mode != NAUTILUS_MODE_BROWSE)
+    if (id == NAUTILUS_VIEW_COLUMNS_ID && (self->mode != NAUTILUS_MODE_BROWSE || slot_in_duopane (self)))
         return NAUTILUS_VIEW_LIST_ID;
     if (id != NAUTILUS_VIEW_INVALID_ID)
     {
@@ -1161,6 +1171,9 @@ action_files_view_mode (GSimpleAction *action,
     {
         return;
     }
+
+    if (view_id == NAUTILUS_VIEW_COLUMNS_ID && slot_in_duopane (self))
+        return;
 
     change_files_view_mode (self, view_id);
 
@@ -3062,4 +3075,25 @@ nautilus_window_slot_go_down (NautilusWindowSlot *self)
     g_object_unref (child);
     down_list = g_list_delete_link (down_list, down_list);
     self->down_list = g_steal_pointer (&down_list);
+}
+
+void
+nautilus_window_slot_apply_duopane (NautilusWindowSlot *self, gboolean enabled)
+{
+    if (!self->content_view)
+        return;
+    if (enabled)
+    {
+        if (nautilus_files_view_get_view_id (self->content_view) == NAUTILUS_VIEW_COLUMNS_ID)
+        {
+            g_object_set_data (G_OBJECT (self), "phayndr-restore-miller", GINT_TO_POINTER (1));
+            nautilus_window_slot_set_view_id (self, NAUTILUS_VIEW_LIST_ID);
+        }
+    }
+    else if (g_object_get_data (G_OBJECT (self), "phayndr-restore-miller"))
+    {
+        g_object_set_data (G_OBJECT (self), "phayndr-restore-miller", NULL);
+        if (nautilus_files_view_get_view_id (self->content_view) == NAUTILUS_VIEW_LIST_ID)
+            nautilus_window_slot_set_view_id (self, NAUTILUS_VIEW_COLUMNS_ID);
+    }
 }
