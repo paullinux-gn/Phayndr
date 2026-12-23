@@ -650,6 +650,41 @@ miller_resize_end (GtkGestureDrag *drag, double dx, double dy, GtkWidget *column
     miller_save_width (column, width);
 }
 
+static gboolean
+miller_reveal_tick (GtkWidget *widget, GdkFrameClock *clock, gpointer data)
+{
+    GtkWidget *box = gtk_widget_get_parent (widget);
+    GtkWidget *handle = gtk_widget_get_next_sibling (widget);
+    if (!box || !handle || gtk_widget_get_next_sibling (handle))
+    {
+        g_object_set_data (G_OBJECT (widget), "miller-reveal-frames", NULL);
+        return G_SOURCE_REMOVE;
+    }
+    GtkWidget *scroll = gtk_widget_get_ancestor (box, GTK_TYPE_SCROLLED_WINDOW);
+    if (scroll)
+    {
+        GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
+        gtk_adjustment_set_value (adjustment, MAX (gtk_adjustment_get_lower (adjustment),
+                                                   gtk_adjustment_get_upper (adjustment) - gtk_adjustment_get_page_size (adjustment)));
+    }
+    guint frames = GPOINTER_TO_UINT (g_object_get_data (G_OBJECT (widget), "miller-reveal-frames"));
+    if (frames > 1)
+    {
+        g_object_set_data (G_OBJECT (widget), "miller-reveal-frames", GUINT_TO_POINTER (frames - 1));
+        return G_SOURCE_CONTINUE;
+    }
+    g_object_set_data (G_OBJECT (widget), "miller-reveal-frames", NULL);
+    return G_SOURCE_REMOVE;
+}
+
+static void
+miller_request_reveal (GtkWidget *column)
+{
+    if (!g_object_get_data (G_OBJECT (column), "miller-reveal-frames"))
+        gtk_widget_add_tick_callback (column, miller_reveal_tick, NULL, NULL);
+    g_object_set_data (G_OBJECT (column), "miller-reveal-frames", GUINT_TO_POINTER (4));
+}
+
 static void
 miller_fit_column (GtkWidget *column)
 {
@@ -688,6 +723,7 @@ miller_fit_column (GtkWidget *column)
     gtk_widget_get_size_request (column, &current_width, NULL);
     if (current_width != width)
         gtk_widget_set_size_request (column, width, -1);
+    miller_request_reveal (column);
 }
 
 static void
@@ -797,6 +833,7 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     gtk_widget_set_halign (column, GTK_ALIGN_FILL);
     gtk_box_append (GTK_BOX (box), column);
     gtk_box_append (GTK_BOX (box), handle);
+    miller_request_reveal (column);
     GListModel *fit_model = g_object_get_data (G_OBJECT (column), "miller-fit-model");
     if (fit_model)
     {
