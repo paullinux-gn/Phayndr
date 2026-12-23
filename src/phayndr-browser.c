@@ -615,6 +615,7 @@ directory_column (GFile *file, NautilusListBase *base)
     gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (column), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (column), list);
     g_signal_connect_object (selection, "selection-changed", G_CALLBACK (update_columns), column, 0);
+    g_object_set_data_full (G_OBJECT (column), "miller-directory", g_object_ref (dir), g_object_unref);
     g_object_set_data_full (G_OBJECT (column), "miller-fit-model", g_object_ref (selection), g_object_unref);
     return column;
 }
@@ -657,7 +658,9 @@ miller_fit_column (GtkWidget *column)
     if (model)
     {
         width = 160;
-        for (guint i = 0; i < g_list_model_get_n_items (model); i++)
+        g_autoptr (PangoLayout) layout = gtk_widget_create_pango_layout (column, NULL);
+        guint count = g_list_model_get_n_items (model);
+        for (guint i = 0; i < count; i++)
         {
             g_autoptr (GObject) item = g_list_model_get_item (model, i);
             g_autofree char *name = NULL;
@@ -671,7 +674,7 @@ miller_fit_column (GtkWidget *column)
                 name = g_strdup (g_file_info_get_display_name (G_FILE_INFO (item)));
             if (name)
             {
-                g_autoptr (PangoLayout) layout = gtk_widget_create_pango_layout (column, name);
+                pango_layout_set_text (layout, name, -1);
                 int text_width;
                 pango_layout_get_pixel_size (layout, &text_width, NULL);
                 width = MAX (width, text_width + 96);
@@ -681,8 +684,10 @@ miller_fit_column (GtkWidget *column)
         }
     }
     width = CLAMP (width, 160, 1600);
-    gtk_widget_set_size_request (column, width, -1);
-    gtk_widget_queue_resize (column);
+    int current_width;
+    gtk_widget_get_size_request (column, &current_width, NULL);
+    if (current_width != width)
+        gtk_widget_set_size_request (column, width, -1);
 }
 
 static void
@@ -711,6 +716,13 @@ miller_schedule_fit (GtkWidget *column)
         return;
     g_object_set_data (G_OBJECT (column), "miller-fit-pending", GINT_TO_POINTER (1));
     g_idle_add_full (G_PRIORITY_HIGH_IDLE, miller_fit_idle, g_object_ref (column), g_object_unref);
+}
+
+static void
+miller_loading_changed (GtkDirectoryList *directory, GParamSpec *spec, GtkWidget *column)
+{
+    if (!gtk_directory_list_is_loading (directory))
+        miller_fit_column (column);
 }
 
 static void
@@ -789,6 +801,9 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     if (fit_model)
     {
         g_signal_connect_object (fit_model, "items-changed", G_CALLBACK (miller_model_changed), column, 0);
+        GtkDirectoryList *directory = g_object_get_data (G_OBJECT (column), "miller-directory");
+        if (directory)
+            g_signal_connect_object (directory, "notify::loading", G_CALLBACK (miller_loading_changed), column, 0);
         miller_fit_column (column);
     }
 }
