@@ -465,7 +465,27 @@ phayndr_quick_look (GtkWidget *parent, GtkSelectionModel *model)
 static void
 bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, NautilusListBase *base)
 {
-    GFileInfo *info = gtk_list_item_get_item (row);
+    GObject *item = gtk_list_item_get_item (row);
+    g_autoptr (NautilusViewItem) entry = NULL;
+    g_autoptr (GFileInfo) queried = NULL;
+    GFileInfo *info;
+    if (GTK_IS_TREE_LIST_ROW (item))
+    {
+        entry = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (item));
+        if (!entry)
+            return;
+        NautilusFile *file = nautilus_view_item_get_file (entry);
+        g_autofree char *display_name = nautilus_file_get_display_name (file);
+        gboolean folder = nautilus_file_is_directory (file);
+        g_autoptr (GIcon) root_icon = g_themed_icon_new (folder ? "folder" : "text-x-generic");
+        queried = g_file_info_new ();
+        g_file_info_set_display_name (queried, display_name);
+        g_file_info_set_file_type (queried, folder ? G_FILE_TYPE_DIRECTORY : G_FILE_TYPE_REGULAR);
+        g_file_info_set_icon (queried, root_icon);
+        info = queried;
+    }
+    else
+        info = G_FILE_INFO (item);
     GtkWidget *box = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *name = gtk_label_new (g_file_info_get_display_name (info));
     gtk_label_set_ellipsize (GTK_LABEL (name), PANGO_ELLIPSIZE_MIDDLE);
@@ -492,7 +512,7 @@ bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, NautilusListBas
 static void
 open_entry (GtkListView *list, guint position, gpointer data)
 {
-    g_autoptr (GFileInfo) info = g_list_model_get_item (G_LIST_MODEL (gtk_list_view_get_model (list)), position);
+    g_autoptr (GObject) info = g_list_model_get_item (G_LIST_MODEL (gtk_list_view_get_model (list)), position);
     g_autoptr (GFile) file = item_location (G_OBJECT (info));
     GtkWidget *view = gtk_widget_get_ancestor (GTK_WIDGET (list), NAUTILUS_TYPE_FILES_VIEW);
     if (file && view)
@@ -535,7 +555,7 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
     GtkWidget *list = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
     GtkWidget *view = gtk_widget_get_ancestor (list, NAUTILUS_TYPE_FILES_VIEW);
     GtkWidget *hit = gtk_widget_pick (list, x, y, GTK_PICK_DEFAULT);
-    GtkSingleSelection *model = GTK_SINGLE_SELECTION (gtk_list_view_get_model (GTK_LIST_VIEW (list)));
+    GtkSelectionModel *model = gtk_list_view_get_model (GTK_LIST_VIEW (list));
     graphene_point_t point;
     g_autoptr (GFile) target = NULL;
 
@@ -552,12 +572,16 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
     {
         target = item_location (gtk_list_item_get_item (row));
         gtk_widget_grab_focus (hit);
-        gtk_single_selection_set_selected (model, gtk_list_item_get_position (row));
+        gtk_selection_model_select_item (model, gtk_list_item_get_position (row), TRUE);
     }
     else
     {
-        gtk_single_selection_set_selected (model, GTK_INVALID_LIST_POSITION);
+        gtk_selection_model_unselect_all (model);
     }
+    if (!directory)
+        directory = nautilus_files_view_get_location (NAUTILUS_FILES_VIEW (view));
+    if (!target && !directory)
+        return;
     nautilus_files_view_popup_column (NAUTILUS_FILES_VIEW (view), target ? target : directory,
                                       target == NULL, &point);
 }
@@ -761,7 +785,7 @@ update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *col
     else
         folder = g_file_info_get_file_type (G_FILE_INFO (item)) == G_FILE_TYPE_DIRECTORY;
 
-    NautilusListBase *base = NAUTILUS_LIST_BASE (gtk_widget_get_first_child (box));
+    NautilusListBase *base = g_object_get_data (G_OBJECT (box), "miller-base");
     next = folder ? directory_column (file, base) : preview_new (file);
     miller_append_column (box, next, folder ? 250 : 290);
 }
@@ -839,11 +863,31 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
     g_signal_connect (keys, "key-pressed", G_CALLBACK (column_key), box);
     gtk_widget_add_controller (box, keys);
-    g_object_set_data_full (G_OBJECT (root), "miller-fit-model", g_object_ref (model), g_object_unref);
-    miller_append_column (box, root, 260);
+    GtkWidget *wrapper = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_visible (root, FALSE);
+    gtk_box_append (GTK_BOX (wrapper), root);
+    gtk_widget_set_vexpand (scroll, TRUE);
+    gtk_box_append (GTK_BOX (wrapper), scroll);
+    g_object_set_data (G_OBJECT (box), "miller-base", base);
+    GtkListItemFactory *factory = gtk_signal_list_item_factory_new ();
+    g_signal_connect_object (factory, "bind", G_CALLBACK (bind_entry), base, 0);
+    GtkWidget *list = gtk_list_view_new (g_object_ref (model), factory);
+    gtk_widget_add_css_class (list, "phayndr-miller-list");
+    g_object_set_data (G_OBJECT (list), "miller", GINT_TO_POINTER (1));
+    g_signal_connect (list, "activate", G_CALLBACK (open_entry), NULL);
+    GtkGesture *click = gtk_gesture_click_new ();
+    gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (click), GDK_BUTTON_SECONDARY);
+    gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (click), GTK_PHASE_CAPTURE);
+    g_signal_connect (click, "pressed", G_CALLBACK (column_pressed), NULL);
+    gtk_widget_add_controller (list, GTK_EVENT_CONTROLLER (click));
+    GtkWidget *first = gtk_scrolled_window_new ();
+    gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (first), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (first), list);
+    g_object_set_data_full (G_OBJECT (first), "miller-fit-model", g_object_ref (model), g_object_unref);
+    miller_append_column (box, first, 260);
     GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
     g_signal_connect (adjustment, "notify::upper", G_CALLBACK (reveal_last), NULL);
-    g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), root, 0);
-    update_columns (model, 0, 0, root);
-    return scroll;
+    g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), first, 0);
+    update_columns (model, 0, 0, first);
+    return wrapper;
 }
