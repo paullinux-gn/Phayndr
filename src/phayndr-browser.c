@@ -475,7 +475,7 @@ bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, NautilusListBas
         if (!entry)
             return;
         NautilusFile *file = nautilus_view_item_get_file (entry);
-        g_autofree char *display_name = nautilus_file_get_display_name (file);
+        const char *display_name = nautilus_file_get_display_name (file);
         gboolean folder = nautilus_file_is_directory (file);
         g_autoptr (GIcon) root_icon = g_themed_icon_new (folder ? "folder" : "text-x-generic");
         queried = g_file_info_new ();
@@ -668,7 +668,7 @@ miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *
             {
                 g_autoptr (NautilusViewItem) entry = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (item));
                 if (entry)
-                    name = nautilus_file_get_display_name (nautilus_view_item_get_file (entry));
+                    name = g_strdup (nautilus_file_get_display_name (nautilus_view_item_get_file (entry)));
             }
             else if (G_IS_FILE_INFO (item))
                 name = g_strdup (g_file_info_get_display_name (G_FILE_INFO (item)));
