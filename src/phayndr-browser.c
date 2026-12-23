@@ -591,7 +591,67 @@ directory_column (GFile *file, NautilusListBase *base)
     gtk_scrolled_window_set_policy (GTK_SCROLLED_WINDOW (column), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_child (GTK_SCROLLED_WINDOW (column), list);
     g_signal_connect_object (selection, "selection-changed", G_CALLBACK (update_columns), column, 0);
+    g_object_set_data_full (G_OBJECT (column), "miller-fit-model", g_object_ref (selection), g_object_unref);
     return column;
+}
+
+static void
+miller_save_width (GtkWidget *column, int width)
+{
+    const char *key = g_object_get_data (G_OBJECT (column), "miller-width-key");
+    if (!key)
+        return;
+    g_autoptr (GVariant) widths = g_settings_get_value (nautilus_preferences, "miller-column-widths");
+    GVariantDict dict;
+    g_variant_dict_init (&dict, widths);
+    g_variant_dict_insert (&dict, key, "i", width);
+    g_settings_set_value (nautilus_preferences, "miller-column-widths", g_variant_dict_end (&dict));
+}
+
+static void
+miller_resize_end (GtkGestureDrag *drag, double dx, double dy, GtkWidget *column)
+{
+    int width;
+    gtk_widget_get_size_request (column, &width, NULL);
+    miller_save_width (column, width);
+}
+
+static void
+miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *column)
+{
+    if (presses != 2)
+        return;
+    GListModel *model = g_object_get_data (G_OBJECT (column), "miller-fit-model");
+    int width = 290;
+    if (model)
+    {
+        width = 160;
+        for (guint i = 0; i < g_list_model_get_n_items (model); i++)
+        {
+            g_autoptr (GObject) item = g_list_model_get_item (model, i);
+            g_autofree char *name = NULL;
+            if (GTK_IS_TREE_LIST_ROW (item))
+            {
+                g_autoptr (NautilusViewItem) entry = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (item));
+                if (entry)
+                    name = nautilus_file_get_display_name (nautilus_view_item_get_file (entry));
+            }
+            else if (G_IS_FILE_INFO (item))
+                name = g_strdup (g_file_info_get_display_name (G_FILE_INFO (item)));
+            if (name)
+            {
+                g_autoptr (PangoLayout) layout = gtk_widget_create_pango_layout (column, name);
+                int text_width;
+                pango_layout_get_pixel_size (layout, &text_width, NULL);
+                width = MAX (width, text_width + 96);
+                if (width >= 1600)
+                    break;
+            }
+        }
+    }
+    width = CLAMP (width, 160, 1600);
+    gtk_widget_set_size_request (column, width, -1);
+    miller_save_width (column, width);
 }
 
 /* Keep the handle outside the column so it never intercepts file selection. */
@@ -605,7 +665,7 @@ miller_resize_begin (GtkGestureDrag *drag, double x, double y, GtkWidget *column
     g_object_set_data (G_OBJECT (drag), "initial-x", GINT_TO_POINTER ((int) surface_x));
     g_object_set_data (G_OBJECT (drag), "initial-width",
                        GINT_TO_POINTER (gtk_widget_get_width (column)));
-    gtk_gesture_set_state (GTK_GESTURE (drag), GTK_EVENT_SEQUENCE_CLAIMED);
+
 }
 
 static void
@@ -634,7 +694,21 @@ miller_append_column (GtkWidget *box, GtkWidget *column, int width)
     GtkGesture *drag = gtk_gesture_drag_new ();
     g_signal_connect_object (drag, "drag-begin", G_CALLBACK (miller_resize_begin), column, 0);
     g_signal_connect_object (drag, "drag-update", G_CALLBACK (miller_resize_update), column, 0);
+    g_signal_connect_object (drag, "drag-end", G_CALLBACK (miller_resize_end), column, 0);
     gtk_widget_add_controller (handle, GTK_EVENT_CONTROLLER (drag));
+    GtkGesture *click = gtk_gesture_click_new ();
+    g_signal_connect_object (click, "pressed", G_CALLBACK (miller_fit), column, 0);
+    gtk_widget_add_controller (handle, GTK_EVENT_CONTROLLER (click));
+    gtk_gesture_group (drag, click);
+    guint depth = 0;
+    for (GtkWidget *child = gtk_widget_get_first_child (box); child; child = gtk_widget_get_next_sibling (child))
+        depth++;
+    char *key = g_strdup_printf ("%u-%s", depth / 2, width == 290 ? "preview" : "folder");
+    g_object_set_data_full (G_OBJECT (column), "miller-width-key", key, g_free);
+    g_autoptr (GVariant) widths = g_settings_get_value (nautilus_preferences, "miller-column-widths");
+    int saved;
+    if (g_variant_lookup (widths, key, "i", &saved))
+        width = CLAMP (saved, 160, 1600);
     gtk_widget_set_size_request (column, width, -1);
     gtk_widget_set_hexpand (column, FALSE);
     gtk_box_append (GTK_BOX (box), column);
@@ -746,6 +820,7 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     gtk_event_controller_set_propagation_phase (keys, GTK_PHASE_CAPTURE);
     g_signal_connect (keys, "key-pressed", G_CALLBACK (column_key), box);
     gtk_widget_add_controller (box, keys);
+    g_object_set_data_full (G_OBJECT (root), "miller-fit-model", g_object_ref (model), g_object_unref);
     miller_append_column (box, root, 260);
     GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
     g_signal_connect (adjustment, "notify::upper", G_CALLBACK (reveal_last), NULL);
