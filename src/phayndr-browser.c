@@ -685,45 +685,86 @@ miller_request_reveal (GtkWidget *column)
     g_object_set_data (G_OBJECT (column), "miller-reveal-frames", GUINT_TO_POINTER (4));
 }
 
+/* Measure in bounded main-loop batches: Pango and GTK stay on the UI thread. */
+typedef struct {
+    guint position;
+    int width;
+    gboolean dirty;
+    PangoLayout *layout;
+} MillerFitState;
+
+static void
+miller_fit_state_free (gpointer data)
+{
+    MillerFitState *state = data;
+    g_clear_object (&state->layout);
+    g_free (state);
+}
+
+static void
+miller_schedule_fit (GtkWidget *column);
+
 static void
 miller_fit_column (GtkWidget *column)
 {
     GListModel *model = g_object_get_data (G_OBJECT (column), "miller-fit-model");
-    int width = 290;
-    if (model)
+    if (!model)
+        return;
+    MillerFitState *state = g_object_get_data (G_OBJECT (column), "miller-fit-state");
+    if (!state)
     {
-        width = 160;
-        g_autoptr (PangoLayout) layout = gtk_widget_create_pango_layout (column, NULL);
-        guint count = g_list_model_get_n_items (model);
-        for (guint i = 0; i < count; i++)
-        {
-            g_autoptr (GObject) item = g_list_model_get_item (model, i);
-            g_autofree char *name = NULL;
-            if (GTK_IS_TREE_LIST_ROW (item))
-            {
-                g_autoptr (NautilusViewItem) entry = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (item));
-                if (entry)
-                    name = g_strdup (nautilus_file_get_display_name (nautilus_view_item_get_file (entry)));
-            }
-            else if (G_IS_FILE_INFO (item))
-                name = g_strdup (g_file_info_get_display_name (G_FILE_INFO (item)));
-            if (name)
-            {
-                pango_layout_set_text (layout, name, -1);
-                int text_width;
-                pango_layout_get_pixel_size (layout, &text_width, NULL);
-                width = MAX (width, text_width + 96);
-                if (width >= 1600)
-                    break;
-            }
-        }
+        state = g_new0 (MillerFitState, 1);
+        state->dirty = TRUE;
+        g_object_set_data_full (G_OBJECT (column), "miller-fit-state", state, miller_fit_state_free);
     }
-    width = CLAMP (width, 160, 1600);
+    if (state->dirty)
+    {
+        state->position = 0;
+        state->width = 160;
+        g_clear_object (&state->layout);
+        state->layout = gtk_widget_create_pango_layout (column, NULL);
+        state->dirty = FALSE;
+    }
+    guint count = g_list_model_get_n_items (model);
+    gint64 deadline = g_get_monotonic_time () + 3000;
+    while (state->position < count && state->width < 1600)
+    {
+        g_autoptr (GObject) item = g_list_model_get_item (model, state->position++);
+        const char *name = NULL;
+        g_autoptr (NautilusViewItem) entry = NULL;
+        if (GTK_IS_TREE_LIST_ROW (item))
+        {
+            entry = gtk_tree_list_row_get_item (GTK_TREE_LIST_ROW (item));
+            if (entry)
+                name = nautilus_file_get_display_name (nautilus_view_item_get_file (entry));
+        }
+        else if (G_IS_FILE_INFO (item))
+            name = g_file_info_get_display_name (G_FILE_INFO (item));
+        if (name)
+        {
+            int text_width;
+            pango_layout_set_text (state->layout, name, -1);
+            pango_layout_get_pixel_size (state->layout, &text_width, NULL);
+            state->width = MAX (state->width, text_width + 96);
+        }
+        if (g_get_monotonic_time () >= deadline)
+            break;
+    }
+    gboolean complete = state->position >= count || state->width >= 1600;
+    int width = CLAMP (state->width, 160, 1600);
+    GtkWidget *box = gtk_widget_get_parent (column);
+    GtkWidget *scroll = box ? gtk_widget_get_ancestor (box, GTK_TYPE_SCROLLED_WINDOW) : NULL;
+    if (scroll && gtk_widget_get_width (scroll) > 167)
+        width = MIN (width, gtk_widget_get_width (scroll) - 7);
     int current_width;
     gtk_widget_get_size_request (column, &current_width, NULL);
-    if (current_width != width)
+    if ((complete || width > current_width) && current_width != width)
+    {
         gtk_widget_set_size_request (column, width, -1);
-    miller_request_reveal (column);
+        miller_request_reveal (column);
+    }
+    if (!complete)
+        miller_schedule_fit (column);
 }
 
 static void
@@ -732,6 +773,9 @@ miller_fit (GtkGestureClick *click, int presses, double x, double y, GtkWidget *
     if (presses != 2)
         return;
     gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
+    MillerFitState *state = g_object_get_data (G_OBJECT (column), "miller-fit-state");
+    if (state)
+        state->dirty = TRUE;
     miller_fit_column (column);
 }
 
@@ -751,7 +795,7 @@ miller_schedule_fit (GtkWidget *column)
     if (g_object_get_data (G_OBJECT (column), "miller-fit-pending"))
         return;
     g_object_set_data (G_OBJECT (column), "miller-fit-pending", GINT_TO_POINTER (1));
-    g_idle_add_full (G_PRIORITY_HIGH_IDLE, miller_fit_idle, g_object_ref (column), g_object_unref);
+    g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, miller_fit_idle, g_object_ref (column), g_object_unref);
 }
 
 static void
@@ -764,6 +808,9 @@ miller_loading_changed (GtkDirectoryList *directory, GParamSpec *spec, GtkWidget
 static void
 miller_model_changed (GListModel *model, guint position, guint removed, guint added, GtkWidget *column)
 {
+    MillerFitState *state = g_object_get_data (G_OBJECT (column), "miller-fit-state");
+    if (state && (removed || position < state->position))
+        state->dirty = TRUE;
     miller_schedule_fit (column);
 }
 
