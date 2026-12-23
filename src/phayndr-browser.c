@@ -858,7 +858,10 @@ column_key (GtkEventControllerKey *keys, guint key, guint code, GdkModifierType 
 static void
 reveal_last (GtkAdjustment *adjustment, GParamSpec *spec, gpointer data)
 {
-    gtk_adjustment_set_value (adjustment, gtk_adjustment_get_upper (adjustment));
+    gtk_adjustment_set_value (adjustment,
+                              MAX (gtk_adjustment_get_lower (adjustment),
+                                   gtk_adjustment_get_upper (adjustment) -
+                                   gtk_adjustment_get_page_size (adjustment)));
 }
 
 GtkWidget *
@@ -924,6 +927,7 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     miller_append_column (box, first, 260);
     GtkAdjustment *adjustment = gtk_scrolled_window_get_hadjustment (GTK_SCROLLED_WINDOW (scroll));
     g_signal_connect (adjustment, "notify::upper", G_CALLBACK (reveal_last), NULL);
+    g_signal_connect (adjustment, "notify::page-size", G_CALLBACK (reveal_last), NULL);
     g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), first, 0);
     update_columns (model, 0, 0, first);
     return wrapper;
