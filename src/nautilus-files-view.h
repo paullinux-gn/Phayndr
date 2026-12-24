@@ -114,6 +114,6 @@ NautilusListBase *
 nautilus_files_view_get_private_list_base (NautilusFilesView *self);
 
 void nautilus_files_view_popup_column (NautilusFilesView *self, GFile *target,
-                                       gboolean background, const graphene_point_t *point);
+                                       gboolean background, const graphene_point_t *point, GtkSelectionModel *model, GList *previous);
 
 G_END_DECLS

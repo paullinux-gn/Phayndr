@@ -78,6 +78,10 @@
   </schema>
 
   <schema path="/io/github/paullinux_gn/Vinder/preferences/" id="io.github.paullinux_gn.Phayndr.preferences" gettext-domain="nautilus">
+    <key name="miller-column-widths" type="a{si}">
+      <default>{}</default>
+      <summary>Remember Miller column widths by position and type</summary>
+    </key>
     <key name="vinder-blur" type="b">
       <default>false</default>
       <summary>Sidebar blur</summary>

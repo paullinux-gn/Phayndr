@@ -83,14 +83,15 @@ phayndr_view_id_for_mode (const char *mode)
 const char *
 phayndr_folder_get_view_mode (NautilusFile *folder)
 {
-    return get_folder_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE);
+    const char *mode = get_folder_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE);
+    return g_strcmp0 (mode, "list") == 0 ? "tree" : mode;
 }
 
 void
 phayndr_folder_set_view_mode (NautilusFile *folder,
                              const char   *mode)
 {
-    set_folder_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE, mode);
+    set_folder_metadata (folder, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE, g_strcmp0 (mode, "list") == 0 ? "tree" : mode);
 }
 
 int

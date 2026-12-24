@@ -993,6 +993,9 @@ toggle_split_view_internal (GSimpleAction *action,
         int width = gtk_widget_get_width (GTK_WIDGET (window->paned));
 
         window->split_enabled = TRUE;
+        g_object_set_data (G_OBJECT (window), "phayndr-duopane", GINT_TO_POINTER (1));
+        for (GList *l = window->slots; l; l = l->next)
+            nautilus_window_slot_apply_duopane (l->data, TRUE);
         gtk_widget_set_visible (window->secondary_pane, TRUE);
         gtk_widget_set_visible (window->secondary_tab_bar_container, TRUE);
         if (width > 0)
@@ -1040,6 +1043,9 @@ toggle_split_view_internal (GSimpleAction *action,
         }
         window->transferring_pages = FALSE;
         window->split_enabled = FALSE;
+        g_object_set_data (G_OBJECT (window), "phayndr-duopane", NULL);
+        for (GList *l = window->slots; l; l = l->next)
+            nautilus_window_slot_apply_duopane (l->data, FALSE);
         window->secondary_is_active = FALSE;
         gtk_widget_set_visible (window->secondary_pane, FALSE);
         gtk_widget_set_visible (window->secondary_tab_bar_container, FALSE);

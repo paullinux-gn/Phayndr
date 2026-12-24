@@ -744,7 +744,8 @@ nautilus_files_view_get_backing_uri (NautilusFilesView *self)
 static void
 nautilus_files_view_select_all (NautilusFilesView *self)
 {
-    gtk_selection_model_select_all (GTK_SELECTION_MODEL (self->model));
+    GtkSelectionModel *column = self->layout_id == NAUTILUS_VIEW_COLUMNS_ID ? phayndr_focused_column (GTK_WIDGET (self)) : NULL;
+    gtk_selection_model_select_all (column ? column : GTK_SELECTION_MODEL (self->model));
 }
 
 static void
@@ -864,8 +865,7 @@ get_selection_internal (NautilusFilesView *self,
         GtkSelectionModel *column = phayndr_focused_column (GTK_WIDGET (self));
         if (column)
         {
-            g_autoptr (GFile) location = phayndr_column_selection (column);
-            return location ? g_list_prepend (NULL, nautilus_file_get (location)) : NULL;
+            return phayndr_column_selected_files (column);
         }
     }
 
@@ -910,7 +910,9 @@ nautilus_files_view_get_selection_for_file_transfer (NautilusFilesView *view)
 static void
 nautilus_files_view_invert_selection (NautilusFilesView *self)
 {
-    GtkSelectionModel *selection_model = GTK_SELECTION_MODEL (self->model);
+    GtkSelectionModel *selection_model = self->layout_id == NAUTILUS_VIEW_COLUMNS_ID ? phayndr_focused_column (GTK_WIDGET (self)) : NULL;
+    if (!selection_model)
+        selection_model = GTK_SELECTION_MODEL (self->model);
     g_autoptr (GtkBitset) selected = NULL;
     g_autoptr (GtkBitset) all = NULL;
     g_autoptr (GtkBitset) new_selected = NULL;
@@ -918,7 +920,7 @@ nautilus_files_view_invert_selection (NautilusFilesView *self)
     selected = gtk_selection_model_get_selection (selection_model);
 
     /* We are going to flip the selection state of every item in the model. */
-    all = gtk_bitset_new_range (0, g_list_model_get_n_items (G_LIST_MODEL (self->model)));
+    all = gtk_bitset_new_range (0, g_list_model_get_n_items (G_LIST_MODEL (selection_model)));
 
     /* The new selection is all items minus the ones currently selected. */
     new_selected = gtk_bitset_copy (all);
@@ -8149,6 +8151,13 @@ column_command (GSimpleAction *action, GVariant *parameter, NautilusFilesView *s
     g_autoptr (GFile) location = nautilus_file_get_location (file);
     GList files = { .data = file };
 
+    if (g_str_equal (command, "add-to-selection") || g_str_equal (command, "deselect"))
+    {
+        phayndr_column_change_context_selection (g_object_get_data (G_OBJECT (action), "column-model"),
+                                                 file, g_object_get_data (G_OBJECT (action), "previous-selection"),
+                                                 g_str_equal (command, "add-to-selection"));
+        return;
+    }
     if (g_str_equal (command, "open") || g_str_equal (command, "tab"))
         nautilus_files_view_activate_file (self, file, g_str_equal (command, "tab") ? NAUTILUS_OPEN_FLAG_NEW_TAB : 0);
     else if (g_str_equal (command, "copy") || g_str_equal (command, "cut"))
@@ -8194,7 +8203,13 @@ column_menu_ready (NautilusFile *file, gpointer data)
         return;
 
     if (!background)
+    {
+        if (g_object_get_data (G_OBJECT (menu), "can-add"))
+            g_menu_append (model, _("Add to Selection"), "column.run::add-to-selection");
+        else
+            g_menu_append (model, _("Remove from Selection"), "column.run::deselect");
         g_menu_append (model, _("Open"), "column.run::open");
+    }
     if (nautilus_file_is_directory (file))
     {
         g_menu_append (model, _("Open in New Tab"), "column.run::tab");
@@ -8223,7 +8238,7 @@ column_menu_ready (NautilusFile *file, gpointer data)
 
 void
 nautilus_files_view_popup_column (NautilusFilesView *self, GFile *target,
-                                  gboolean background, const graphene_point_t *point)
+                                  gboolean background, const graphene_point_t *point, GtkSelectionModel *model, GList *previous)
 {
     g_autoptr (GSimpleActionGroup) actions = g_simple_action_group_new ();
     g_autoptr (GSimpleAction) run = g_simple_action_new ("run", G_VARIANT_TYPE_STRING);
@@ -8236,6 +8251,9 @@ nautilus_files_view_popup_column (NautilusFilesView *self, GFile *target,
     gtk_popover_set_has_arrow (GTK_POPOVER (menu), FALSE);
     gtk_popover_set_pointing_to (GTK_POPOVER (menu), &rect);
     g_object_set_data (G_OBJECT (menu), "background", GINT_TO_POINTER (background));
+    g_object_set_data (G_OBJECT (menu), "can-add", GINT_TO_POINTER (previous != NULL));
+    g_object_set_data_full (G_OBJECT (run), "column-model", g_object_ref (model), g_object_unref);
+    g_object_set_data_full (G_OBJECT (run), "previous-selection", g_list_copy_deep (previous, (GCopyFunc) g_object_ref, NULL), (GDestroyNotify) nautilus_file_list_free);
     g_object_set_data_full (G_OBJECT (run), "file", file, g_object_unref);
     g_object_set_data_full (G_OBJECT (run), "point", g_memdup2 (&rect, sizeof rect), g_free);
     g_signal_connect_object (run, "activate", G_CALLBACK (column_command), self, 0);

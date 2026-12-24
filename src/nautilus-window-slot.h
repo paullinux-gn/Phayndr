@@ -95,3 +95,5 @@ nautilus_window_slot_navigate (NautilusWindowSlot *self,
                                int                 distance);
 
 void free_navigation_state                                 (gpointer data);
+
+void nautilus_window_slot_apply_duopane (NautilusWindowSlot *self, gboolean enabled);
