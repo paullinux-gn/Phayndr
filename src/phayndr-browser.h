@@ -8,3 +8,5 @@ GtkWidget *phayndr_browser_new (NautilusListBase *base,
 void phayndr_quick_look (GtkWidget *parent, GtkSelectionModel *model);
 GtkSelectionModel *phayndr_focused_column (GtkWidget *parent);
 GFile *phayndr_column_selection (GtkSelectionModel *model);
+
+GList *phayndr_column_selected_files (GtkSelectionModel *model);
