@@ -1121,11 +1121,7 @@ change_files_view_mode (NautilusWindowSlot *self,
     if (self->location != NULL)
     {
         g_autoptr (NautilusFile) folder = nautilus_file_get (self->location);
-        const char *saved = phayndr_folder_get_view_mode (folder);
-        gboolean tree = saved != NULL ? g_str_equal (saved, "tree")
-                                      : g_settings_get_boolean (nautilus_list_view_preferences,
-                                                                 NAUTILUS_PREFERENCES_LIST_VIEW_USE_TREE);
-        phayndr_folder_set_view_mode (folder, view_id == NAUTILUS_VIEW_GRID_ID ? "grid" : tree ? "tree" : "list");
+        phayndr_folder_set_view_mode (folder, view_id == NAUTILUS_VIEW_GRID_ID ? "grid" : "tree");
     }
 
     nautilus_window_slot_set_view_id (self, view_id);
