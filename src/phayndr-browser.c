@@ -499,7 +499,7 @@ bind_entry (GtkSignalListItemFactory *factory, GtkListItem *row, NautilusListBas
         GtkWidget *image = gtk_image_new_from_gicon (icon);
         gtk_widget_add_css_class (image, "phayndr-miller-icon");
         gtk_widget_set_valign (image, GTK_ALIGN_CENTER);
-        g_object_bind_property (base, "icon-size", image, "pixel-size", G_BINDING_SYNC_CREATE);
+        gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
         gtk_box_append (GTK_BOX (box), image);
     }
     gtk_box_append (GTK_BOX (box), name);
