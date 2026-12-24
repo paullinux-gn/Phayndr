@@ -51,19 +51,6 @@ update_view_buttons (NautilusViewControls *self)
     NautilusFilesView *view = self->window_slot != NULL
                              ? nautilus_window_slot_get_current_view (self->window_slot) : NULL;
     guint view_id = view != NULL ? nautilus_files_view_get_view_id (view) : NAUTILUS_VIEW_INVALID_ID;
-    gboolean tree = g_settings_get_boolean (nautilus_list_view_preferences,
-                                            NAUTILUS_PREFERENCES_LIST_VIEW_USE_TREE);
-    GFile *location = self->window_slot != NULL
-                      ? nautilus_window_slot_get_location (self->window_slot) : NULL;
-    if (location != NULL)
-    {
-        g_autoptr (NautilusFile) folder = nautilus_file_get (location);
-        const char *mode = phayndr_folder_get_view_mode (folder);
-        if (mode != NULL)
-        {
-            tree = g_str_equal (mode, "tree");
-        }
-    }
     gboolean available = view_id == NAUTILUS_VIEW_COLUMNS_ID ||
                          view_id == NAUTILUS_VIEW_GALLERY_ID ||
                          view_id == NAUTILUS_VIEW_GRID_ID || view_id == NAUTILUS_VIEW_LIST_ID;
@@ -78,7 +65,7 @@ update_view_buttons (NautilusViewControls *self)
                                       view_id == NAUTILUS_VIEW_COLUMNS_ID ? "columns" :
                                       view_id == NAUTILUS_VIEW_GALLERY_ID ? "gallery" :
                                       view_id == NAUTILUS_VIEW_GRID_ID ? "grid" :
-                                      tree ? "tree" : "list");
+                                      "tree");
     self->updating_buttons = FALSE;
 }
 
