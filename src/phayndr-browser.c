@@ -572,7 +572,8 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
     {
         target = item_location (gtk_list_item_get_item (row));
         gtk_widget_grab_focus (hit);
-        gtk_selection_model_select_item (model, gtk_list_item_get_position (row), TRUE);
+        if (!gtk_selection_model_is_selected (model, gtk_list_item_get_position (row)))
+            gtk_selection_model_select_item (model, gtk_list_item_get_position (row), TRUE);
     }
     else
     {
@@ -586,6 +587,51 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
                                       target == NULL, &point);
 }
 
+static void
+column_blank_pressed (GtkGestureClick *gesture, int presses, double x, double y, gpointer data)
+{
+    GtkWidget *list = gtk_event_controller_get_widget (GTK_EVENT_CONTROLLER (gesture));
+    GtkWidget *hit = gtk_widget_pick (list, x, y, GTK_PICK_DEFAULT);
+    while (hit && hit != list)
+    {
+        if (g_object_get_data (G_OBJECT (hit), "miller-row"))
+            return;
+        hit = gtk_widget_get_parent (hit);
+    }
+    gtk_selection_model_unselect_all (gtk_list_view_get_model (GTK_LIST_VIEW (list)));
+    gtk_widget_grab_focus (list);
+    gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+}
+
+static void
+column_enable_blank_selection (GtkWidget *list)
+{
+    GtkGesture *click = gtk_gesture_click_new ();
+    gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (click), GDK_BUTTON_PRIMARY);
+    gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (click), GTK_PHASE_CAPTURE);
+    g_signal_connect (click, "pressed", G_CALLBACK (column_blank_pressed), NULL);
+    gtk_widget_add_controller (list, GTK_EVENT_CONTROLLER (click));
+}
+
+GList *
+phayndr_column_selected_files (GtkSelectionModel *model)
+{
+    g_autoptr (GtkBitset) selected = gtk_selection_model_get_selection (model);
+    GtkBitsetIter iter;
+    guint pos;
+    GList *files = NULL;
+    for (gtk_bitset_iter_init_last (&iter, selected, &pos);
+         gtk_bitset_iter_is_valid (&iter);
+         gtk_bitset_iter_previous (&iter, &pos))
+    {
+        g_autoptr (GObject) item = g_list_model_get_item (G_LIST_MODEL (model), pos);
+        g_autoptr (GFile) file = item_location (item);
+        if (file)
+            files = g_list_prepend (files, nautilus_file_get (file));
+    }
+    return files;
+}
+
 static GtkWidget *
 directory_column (GFile *file, NautilusListBase *base)
 {
@@ -596,14 +642,12 @@ directory_column (GFile *file, NautilusListBase *base)
     GtkFilterListModel *filtered = gtk_filter_list_model_new (G_LIST_MODEL (dir), GTK_FILTER (filter));
     GtkCustomSorter *sorter = gtk_custom_sorter_new (compare_entries, NULL, NULL);
     GtkSortListModel *sorted = gtk_sort_list_model_new (G_LIST_MODEL (filtered), GTK_SORTER (sorter));
-    GtkSingleSelection *selection = gtk_single_selection_new (NULL);
-    gtk_single_selection_set_autoselect (selection, FALSE);
-    gtk_single_selection_set_model (selection, G_LIST_MODEL (sorted));
-    g_object_unref (sorted);
+    GtkMultiSelection *selection = gtk_multi_selection_new (G_LIST_MODEL (sorted));
     GtkListItemFactory *factory = gtk_signal_list_item_factory_new ();
     g_signal_connect_object (factory, "bind", G_CALLBACK (bind_entry), base, 0);
     GtkWidget *list = gtk_list_view_new (GTK_SELECTION_MODEL (selection), factory);
     gtk_widget_add_css_class (list, "phayndr-miller-list");
+    column_enable_blank_selection (list);
     GtkGesture *click = gtk_gesture_click_new ();
     gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (click), GDK_BUTTON_SECONDARY);
     gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (click), GTK_PHASE_CAPTURE);
@@ -951,9 +995,10 @@ update_columns (GtkSelectionModel *model, guint pos, guint count, GtkWidget *col
     while ((next = gtk_widget_get_next_sibling (handle)))
         gtk_box_remove (GTK_BOX (box), next);
 
-    guint index = selected_position (model);
-    if (index == GTK_INVALID_LIST_POSITION)
+    g_autoptr (GtkBitset) selected = gtk_selection_model_get_selection (model);
+    if (gtk_bitset_get_size (selected) != 1)
         return;
+    guint index = gtk_bitset_get_minimum (selected);
     g_autoptr (GObject) item = g_list_model_get_item (G_LIST_MODEL (model), index);
     g_autoptr (GFile) file = item_location (item);
     if (!file)
@@ -1059,6 +1104,7 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     g_signal_connect_object (factory, "bind", G_CALLBACK (bind_entry), base, 0);
     GtkWidget *list = gtk_list_view_new (g_object_ref (model), factory);
     gtk_widget_add_css_class (list, "phayndr-miller-list");
+    column_enable_blank_selection (list);
     g_object_set_data (G_OBJECT (list), "miller", GINT_TO_POINTER (1));
     g_signal_connect (list, "activate", G_CALLBACK (open_entry), NULL);
     GtkGesture *click = gtk_gesture_click_new ();
