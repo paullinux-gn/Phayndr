@@ -596,17 +596,11 @@ nautilus_list_view_setup_directory (NautilusListBase  *list_base,
 
     update_columns_settings_from_metadata_and_preferences (self);
 
-    self->expand_as_a_tree = g_settings_get_boolean (nautilus_list_view_preferences,
-                                                     NAUTILUS_PREFERENCES_LIST_VIEW_USE_TREE);
+    self->expand_as_a_tree = TRUE;
 
     self->path_attribute_q = 0;
     g_clear_object (&self->file_path_base_location);
     file = nautilus_list_base_get_directory_as_file (list_base);
-    const char *saved_mode = phayndr_folder_get_view_mode (file);
-    if (saved_mode != NULL)
-    {
-        self->expand_as_a_tree = g_str_equal (saved_mode, "tree");
-    }
 
     if (nautilus_file_is_in_trash (file))
     {
