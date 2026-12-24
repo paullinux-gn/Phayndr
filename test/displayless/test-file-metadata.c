@@ -47,8 +47,14 @@ test_folder_view_modes (void)
     g_assert_cmpstr (phayndr_folder_get_view_mode (pictures), ==, "grid");
 
     phayndr_folder_set_view_mode (documents, "tree");
+    /* Legacy flat-list metadata resolves to the unified expandable List View. */
+    nautilus_file_set_metadata (pictures, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE,
+                                NAUTILUS_METADATA_STRING, "list");
+    g_assert_cmpstr (phayndr_folder_get_view_mode (pictures), ==, "tree");
     phayndr_folder_set_view_mode (pictures, "list");
-    g_assert_cmpstr (phayndr_folder_get_view_mode (pictures), ==, "list");
+    g_assert_cmpstr (phayndr_folder_get_view_mode (pictures), ==, "tree");
+    g_assert_cmpstr (nautilus_file_get_metadata (pictures, NAUTILUS_METADATA_KEY_PHAYNDR_VIEW_MODE),
+                     ==, "tree");
     g_assert_cmpstr (phayndr_folder_get_view_mode (documents), ==, "tree");
 
     phayndr_folder_set_view_mode (pictures, "grid");
