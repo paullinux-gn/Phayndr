@@ -744,7 +744,8 @@ nautilus_files_view_get_backing_uri (NautilusFilesView *self)
 static void
 nautilus_files_view_select_all (NautilusFilesView *self)
 {
-    gtk_selection_model_select_all (GTK_SELECTION_MODEL (self->model));
+    GtkSelectionModel *column = self->layout_id == NAUTILUS_VIEW_COLUMNS_ID ? phayndr_focused_column (GTK_WIDGET (self)) : NULL;
+    gtk_selection_model_select_all (column ? column : GTK_SELECTION_MODEL (self->model));
 }
 
 static void
@@ -864,8 +865,7 @@ get_selection_internal (NautilusFilesView *self,
         GtkSelectionModel *column = phayndr_focused_column (GTK_WIDGET (self));
         if (column)
         {
-            g_autoptr (GFile) location = phayndr_column_selection (column);
-            return location ? g_list_prepend (NULL, nautilus_file_get (location)) : NULL;
+            return phayndr_column_selected_files (column);
         }
     }
 
@@ -910,7 +910,9 @@ nautilus_files_view_get_selection_for_file_transfer (NautilusFilesView *view)
 static void
 nautilus_files_view_invert_selection (NautilusFilesView *self)
 {
-    GtkSelectionModel *selection_model = GTK_SELECTION_MODEL (self->model);
+    GtkSelectionModel *selection_model = self->layout_id == NAUTILUS_VIEW_COLUMNS_ID ? phayndr_focused_column (GTK_WIDGET (self)) : NULL;
+    if (!selection_model)
+        selection_model = GTK_SELECTION_MODEL (self->model);
     g_autoptr (GtkBitset) selected = NULL;
     g_autoptr (GtkBitset) all = NULL;
     g_autoptr (GtkBitset) new_selected = NULL;
@@ -918,7 +920,7 @@ nautilus_files_view_invert_selection (NautilusFilesView *self)
     selected = gtk_selection_model_get_selection (selection_model);
 
     /* We are going to flip the selection state of every item in the model. */
-    all = gtk_bitset_new_range (0, g_list_model_get_n_items (G_LIST_MODEL (self->model)));
+    all = gtk_bitset_new_range (0, g_list_model_get_n_items (G_LIST_MODEL (selection_model)));
 
     /* The new selection is all items minus the ones currently selected. */
     new_selected = gtk_bitset_copy (all);
