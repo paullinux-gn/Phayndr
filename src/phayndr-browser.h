@@ -10,3 +10,5 @@ GtkSelectionModel *phayndr_focused_column (GtkWidget *parent);
 GFile *phayndr_column_selection (GtkSelectionModel *model);
 
 GList *phayndr_column_selected_files (GtkSelectionModel *model);
+
+void phayndr_column_change_context_selection (GtkSelectionModel *model, NautilusFile *target, GList *previous, gboolean add);
