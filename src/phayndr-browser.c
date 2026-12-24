@@ -558,6 +558,7 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
     GtkSelectionModel *model = gtk_list_view_get_model (GTK_LIST_VIEW (list));
     graphene_point_t point;
     g_autoptr (GFile) target = NULL;
+    g_autoptr (NautilusFileList) previous = NULL;
 
     if (!view || !gtk_widget_compute_point (list, view, &GRAPHENE_POINT_INIT (x, y), &point))
         return;
@@ -573,7 +574,10 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
         target = item_location (gtk_list_item_get_item (row));
         gtk_widget_grab_focus (hit);
         if (!gtk_selection_model_is_selected (model, gtk_list_item_get_position (row)))
+        {
+            previous = phayndr_column_selected_files (model);
             gtk_selection_model_select_item (model, gtk_list_item_get_position (row), TRUE);
+        }
     }
     else
     {
@@ -584,7 +588,7 @@ column_pressed (GtkGestureClick *gesture, int presses, double x, double y, GFile
     if (!target && !directory)
         return;
     nautilus_files_view_popup_column (NAUTILUS_FILES_VIEW (view), target ? target : directory,
-                                      target == NULL, &point);
+                                      target == NULL, &point, model, previous);
 }
 
 static void
@@ -1123,4 +1127,36 @@ phayndr_browser_new (NautilusListBase *base, GtkSelectionModel *model, gboolean 
     g_signal_connect_object (model, "selection-changed", G_CALLBACK (update_columns), first, 0);
     update_columns (model, 0, 0, first);
     return wrapper;
+}
+
+void
+phayndr_column_change_context_selection (GtkSelectionModel *model, NautilusFile *target,
+                                         GList *previous, gboolean add)
+{
+    g_autoptr (GFile) target_location = nautilus_file_get_location (target);
+    g_autoptr (GtkBitset) selected = gtk_bitset_new_empty ();
+    for (guint i = 0; i < g_list_model_get_n_items (G_LIST_MODEL (model)); i++)
+    {
+        g_autoptr (GObject) item = g_list_model_get_item (G_LIST_MODEL (model), i);
+        g_autoptr (GFile) location = item_location (item);
+        if (!location)
+            continue;
+        if (g_file_equal (location, target_location))
+        {
+            if (!add)
+            {
+                gtk_selection_model_unselect_item (model, i);
+                return;
+            }
+            gtk_bitset_add (selected, i);
+        }
+        else if (add)
+        {
+            g_autoptr (NautilusFile) file = nautilus_file_get (location);
+            if (g_list_find (previous, file))
+                gtk_bitset_add (selected, i);
+        }
+    }
+    if (add)
+        gtk_selection_model_set_selection (model, selected, selected);
 }
